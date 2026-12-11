@@ -26,6 +26,11 @@ const WEBAPP_URL = process.env.WEBAPP_BASE_URL || process.env.BASE_URL || 'https
  */
 async function ensureAuthenticatedSession(context: BrowserContext) {
   try {
+    const existingCookies = await context.cookies();
+    if (existingCookies.some((c) => c.name.includes('session-token') && c.value)) {
+      return; // Đã có phiên đăng nhập hợp lệ từ storageState (auth.setup.ts)
+    }
+
     const isDev = (process.env.TEST_ENV === 'dev') || WEBAPP_URL.includes('dev');
     const isDr = (process.env.TEST_ENV === 'dr') || WEBAPP_URL.includes('dr.landbase.vn');
     const isPpe = (process.env.TEST_ENV === 'ppe') || (WEBAPP_URL.includes('laand.vn') && !WEBAPP_URL.includes('dev'));
@@ -421,5 +426,113 @@ test.describe('LandBase Web UI & API - Trợ lý AI Bất Động Sản (Chat AI
     // Kiểm tra câu trả lời tương ứng: AI nhận diện đúng địa danh Tokyo
     const tokyoResponse = page.locator('text=/Tokyo|nhà đất.*Tokyo|căn hộ tại Tokyo/i').first();
     await expect(tokyoResponse).toBeVisible({ timeout: 25000 });
+  });
+
+  // =========================================================================
+  // 5. KIỂM TRA 2 CHẾ ĐỘ CHAT: CƠ BẢN & NÂNG CAO (CHAT-UI-011 -> CHAT-UI-013)
+  // =========================================================================
+
+  test('CHAT-UI-011 - Kiểm tra bộ chọn "Chế độ chat" hiển thị mặc định "Cơ bản" và đầy đủ 2 lựa chọn (Cơ bản, Nâng cao)', async ({ page }) => {
+    await page.goto(WEBAPP_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await skipOnboardingTour(page);
+
+    const modeTrigger = page.locator('button[aria-label="Chế độ chat"]').first();
+    await expect(modeTrigger).toBeVisible({ timeout: 15000 });
+
+    // Mặc định là "Cơ bản"
+    const defaultLabel = (await modeTrigger.innerText()).trim();
+    expect(defaultLabel).toContain('Cơ bản');
+
+    // Mở dropdown và xác minh có đủ 2 chế độ: Cơ bản & Nâng cao
+    await modeTrigger.click({ force: true });
+    const basicOpt = page.locator('[role="option"]').filter({ hasText: /^Cơ bản$/i }).first();
+    const advancedOpt = page.locator('[role="option"]').filter({ hasText: /^Nâng cao$/i }).first();
+
+    await expect(basicOpt).toBeVisible({ timeout: 5000 });
+    await expect(advancedOpt).toBeVisible({ timeout: 5000 });
+
+    // Chọn chuyển sang "Nâng cao" và kiểm tra nhãn trên nút cập nhật đúng
+    await advancedOpt.click({ force: true });
+    await expect(modeTrigger).toContainText('Nâng cao');
+
+    // Chuyển lại về "Cơ bản"
+    await modeTrigger.click({ force: true });
+    await page.locator('[role="option"]').filter({ hasText: /^Cơ bản$/i }).first().click({ force: true });
+    await expect(modeTrigger).toContainText('Cơ bản');
+  });
+
+  test('CHAT-UI-012 - Chọn chế độ "Nâng cao" từ Trang chủ, gửi câu hỏi sang /chat-ai giữ nguyên chế độ và gọi API 200 OK', async ({ page }) => {
+    await page.goto(WEBAPP_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await skipOnboardingTour(page);
+
+    // 1. Chọn chế độ "Nâng cao"
+    const homeModeTrigger = page.locator('button[aria-label="Chế độ chat"]').first();
+    await expect(homeModeTrigger).toBeVisible({ timeout: 15000 });
+    await homeModeTrigger.click({ force: true });
+    await page.locator('[role="option"]').filter({ hasText: /^Nâng cao$/i }).first().click({ force: true });
+    await expect(homeModeTrigger).toContainText('Nâng cao');
+
+    // 2. Nhập câu hỏi và gửi đi
+    const question = 'Phân tích tổng quan thị trường bất động sản Quận Đống Đa, Hà Nội';
+    const homeInput = page.locator('textarea').first();
+    await homeInput.fill(question);
+
+    const [chatResponse] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/chat') && res.request().method() === 'POST', { timeout: 45000 }),
+      homeInput.press('Enter'),
+    ]);
+
+    // 3. Xác minh điều hướng sang /chat-ai, API trả về 200 và giữ nguyên chế độ "Nâng cao"
+    await expect(page).toHaveURL(/\/chat-ai/, { timeout: 15000 });
+    expect(chatResponse.status()).toBe(200);
+
+    const chatPageModeTrigger = page.locator('button[aria-label="Chế độ chat"]').first();
+    await expect(chatPageModeTrigger).toBeVisible({ timeout: 10000 });
+    await expect(chatPageModeTrigger).toContainText('Nâng cao');
+    await expect(page.locator(`text=${question}`).first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('CHAT-UI-013 - Chuyển đổi giữa chế độ "Cơ bản" và "Nâng cao" ngay trên trang /chat-ai và gửi câu hỏi thành công', async ({ page }) => {
+    await page.goto(`${WEBAPP_URL}/chat-ai`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await skipOnboardingTour(page);
+
+    // Đóng banner cookie nếu che khu vực thanh nhập liệu bên dưới
+    const cookieAccept = page.locator('button:has-text("Đồng ý")').first();
+    if (await cookieAccept.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await cookieAccept.click({ force: true }).catch(() => {});
+    }
+
+    const modeTrigger = page.locator('button[aria-label="Chế độ chat"]').first();
+    const chatInput = page.locator('textarea').first();
+    await expect(modeTrigger).toBeVisible({ timeout: 15000 });
+    await expect(chatInput).toBeVisible({ timeout: 15000 });
+
+    // 1. Đảm bảo đang ở chế độ "Cơ bản" và gửi câu hỏi 1
+    await modeTrigger.click({ force: true });
+    await page.locator('[role="option"]').filter({ hasText: /^Cơ bản$/i }).first().click({ force: true });
+    await expect(modeTrigger).toContainText('Cơ bản');
+
+    const basicQuery = 'Giới thiệu nhanh khu vực Cầu Giấy, Hà Nội';
+    await chatInput.fill(basicQuery);
+    const [basicRes] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/chat') && res.request().method() === 'POST', { timeout: 45000 }),
+      chatInput.press('Enter'),
+    ]);
+    expect(basicRes.status()).toBe(200);
+    await expect(chatInput).toBeEnabled({ timeout: 60000 });
+
+    // 2. Chuyển sang chế độ "Nâng cao" ngay trên /chat-ai và gửi câu hỏi 2
+    await modeTrigger.click({ force: true });
+    await page.locator('[role="option"]').filter({ hasText: /^Nâng cao$/i }).first().click({ force: true });
+    await expect(modeTrigger).toContainText('Nâng cao');
+
+    const advancedQuery = 'So sánh tiềm năng tăng giá khu vực Cầu Giấy và Đống Đa';
+    await chatInput.fill(advancedQuery);
+    const [advancedRes] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/chat') && res.request().method() === 'POST', { timeout: 45000 }),
+      chatInput.press('Enter'),
+    ]);
+    expect(advancedRes.status()).toBe(200);
+    await expect(page.locator(`text=${advancedQuery}`).first()).toBeVisible({ timeout: 15000 });
   });
 });
