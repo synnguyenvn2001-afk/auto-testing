@@ -792,7 +792,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await genderBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await genderBtn.click({ force: true });
       await page.waitForTimeout(400);
-      const maleOpt = page.locator('[role="option"]').filter({ hasText: /^Nam$/i }).first();
+      const maleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first();
       if (await maleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
         await maleOpt.click({ force: true });
         await page.waitForTimeout(400);
@@ -804,7 +804,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await dirBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await dirBtn.click({ force: true });
       await page.waitForTimeout(400);
-      const dirOpt = page.locator('[role="option"]').filter({ hasText: /^Bắc$/i }).or(page.locator('[role="option"]').first());
+      const dirOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Bắc$/i }).or(page.locator('[role="option"], [data-radix-popper-content-wrapper] button').first());
       if (await dirOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
         await dirOpt.click({ force: true });
         await page.waitForTimeout(400);
@@ -860,7 +860,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await genderBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await genderBtn.click({ force: true });
       await page.waitForTimeout(400);
-      const femaleOpt = page.locator('[role="option"]').filter({ hasText: /^Nữ$/i }).first();
+      const femaleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nữ$/i }).first();
       if (await femaleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
         await femaleOpt.click({ force: true });
         await page.waitForTimeout(400);
@@ -872,7 +872,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await dirBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await dirBtn.click({ force: true });
       await page.waitForTimeout(500);
-      const dirOpt = page.getByRole('option', { name: 'Đông', exact: true }).or(page.locator('[role="option"]').filter({ hasText: /^Đông$/i })).first();
+      const dirOpt = page.getByRole('option', { name: 'Đông', exact: true }).or(page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Đông$/i })).first();
       await expect(dirOpt).toBeVisible({ timeout: 5000 });
       await dirOpt.click({ force: true });
       await page.waitForTimeout(500);
@@ -925,7 +925,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
     if (await genderBtn.isVisible()) {
       await genderBtn.click({ force: true });
-      await page.locator('[role="option"]').filter({ hasText: /^Nam$/i }).first().click({ force: true });
+      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first().click({ force: true });
       await page.waitForTimeout(400);
     }
 
@@ -934,7 +934,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await dirBtn.isVisible()) {
       await dirBtn.click({ force: true });
       await page.waitForTimeout(400);
-      const badDirOpt = page.locator('[role="option"]').filter({ hasText: /Tây Nam|Tây Bắc|Tây/i }).first();
+      const badDirOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /Tây Nam|Tây Bắc|Tây/i }).first();
       await badDirOpt.click({ force: true });
       await page.waitForTimeout(400);
     }
@@ -974,7 +974,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     if (await genderBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await genderBtn.click({ force: true });
       await page.waitForTimeout(400);
-      const maleOpt = page.locator('[role="option"]').filter({ hasText: /^Nam$/i }).first();
+      const maleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first();
       if (await maleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
         await maleOpt.click({ force: true });
         await page.waitForTimeout(400);
@@ -1011,13 +1011,13 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
     if (await genderBtn.isVisible()) {
       await genderBtn.click({ force: true });
-      await page.locator('[role="option"]').filter({ hasText: /^Nam$/i }).first().click({ force: true });
+      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first().click({ force: true });
     }
 
     const dirBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /Chọn hướng/i }).first();
     if (await dirBtn.isVisible()) {
       await dirBtn.click({ force: true });
-      await page.locator('[role="option"]').first().click({ force: true });
+      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').first().click({ force: true });
     }
 
     const submitBtn = dialogModal.locator('button').filter({ hasText: /^Xem kết quả$/i }).first();
@@ -1030,7 +1030,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Đổi giới tính sang Nữ và tính lại ngay trên form
     if (await genderBtn.isVisible()) {
       await genderBtn.click({ force: true });
-      await page.locator('[role="option"]').filter({ hasText: /^Nữ$/i }).first().click({ force: true });
+      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nữ$/i }).first().click({ force: true });
       if (await submitBtn.isEnabled()) {
         await submitBtn.click({ force: true });
         await page.waitForTimeout(1500);

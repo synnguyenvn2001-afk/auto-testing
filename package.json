@@ -7,6 +7,7 @@
     "test:prod": "node projects/landbase-e2e-tests/run-tests.js --platform=1 --env=prod",
     "test:dev": "node projects/landbase-e2e-tests/run-tests.js --platform=1 --env=dev",
     "test:ppe": "node projects/landbase-e2e-tests/run-tests.js --platform=1 --env=ppe",
+    "test:dr": "node projects/landbase-e2e-tests/run-tests.js --platform=1 --env=dr",
     "test:all": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts --project=chromium --headed --workers=1",
     "test:headless": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts --project=chromium --workers=1",
     "test:ui": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts --ui",
@@ -20,6 +21,7 @@
     "test:api:dev": "node projects/landbase-e2e-tests/run-tests.js --platform=3 --env=dev",
     "test:api:prod": "node projects/landbase-e2e-tests/run-tests.js --platform=3 --env=prod",
     "test:api:ppe": "node projects/landbase-e2e-tests/run-tests.js --platform=3 --env=ppe",
+    "test:api:dr": "node projects/landbase-e2e-tests/run-tests.js --platform=3 --env=dr",
     "test:api:all": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts projects/landbase-e2e-tests/tests/api/ --project=api --headed --workers=1",
     "test:api:headless": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts projects/landbase-e2e-tests/tests/api/ --project=api --workers=1",
     "test:api:saved": "playwright test --config=projects/landbase-e2e-tests/playwright.config.ts projects/landbase-e2e-tests/tests/api/saved-real-estate.spec.ts --project=api --workers=1",
@@ -53,6 +55,7 @@
     "guide:capture": "node tools/landbase-user-guide/capture-screenshots.js",
     "guide:capture:missing": "node tools/landbase-user-guide/capture-missing.js",
     "guide:generate": "node tools/landbase-user-guide/generate-docx.js",
+    "report": "playwright show-report projects/landbase-e2e-tests/artifacts/playwright-report",
     "typecheck": "tsc --noEmit -p projects/landbase-e2e-tests/tsconfig.json"
   },
   "keywords": [],

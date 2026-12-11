@@ -6,7 +6,9 @@ const projectRoot = __dirname;
 const envKey = process.env.TEST_ENV || (
   (process.env.BASE_URL || '').includes('dev')
     ? 'dev'
-    : ((process.env.BASE_URL || '').includes('laand.vn') ? 'ppe' : 'prod')
+    : ((process.env.BASE_URL || '').includes('dr.landbase.vn')
+      ? 'dr'
+      : ((process.env.BASE_URL || '').includes('laand.vn') ? 'ppe' : 'prod'))
 );
 const authDir = path.join(projectRoot, 'playwright', '.auth');
 const specificAuth = path.join(authDir, `user-${envKey}.json`);
@@ -41,7 +43,7 @@ export default defineConfig({
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: [['html', {
     outputFolder: path.join(artifactsDir, 'playwright-report'),
-    open: 'never',
+    open: process.env.CI ? 'never' : 'always',
   }]],
   outputDir: path.join(artifactsDir, 'test-results'),
   expect: {
@@ -53,7 +55,9 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || process.env.WEBAPP_URL || (
       process.env.TEST_ENV === 'ppe'
         ? 'https://laand.vn'
-        : (process.env.TEST_ENV === 'prod' ? 'https://landbase.vn' : 'https://dev-webapp.laand.vn')
+        : (process.env.TEST_ENV === 'dr'
+          ? 'https://dr.landbase.vn'
+          : (process.env.TEST_ENV === 'prod' ? 'https://landbase.vn' : 'https://dev-webapp.laand.vn'))
     ),
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -80,7 +84,9 @@ export default defineConfig({
         baseURL: process.env.WEBAPP_BASE_URL || process.env.BASE_URL || (
           process.env.TEST_ENV === 'ppe'
             ? 'https://laand.vn'
-            : (process.env.TEST_ENV === 'prod' ? 'https://landbase.vn' : 'https://dev-webapp.laand.vn')
+            : (process.env.TEST_ENV === 'dr'
+              ? 'https://dr.landbase.vn'
+              : (process.env.TEST_ENV === 'prod' ? 'https://landbase.vn' : 'https://dev-webapp.laand.vn'))
         ),
       },
     },

@@ -169,11 +169,24 @@ const envConfigs = {
     password: process.env.PPE_PASSWORD || process.env.DEV_PASSWORD || process.env.TEST_PASSWORD || 'Enao@123',
     badge: '🧪 Pre-Production / PPE (https://laand.vn)',
   },
+  dr: {
+    key: 'dr',
+    name: 'Disaster Recovery (Môi trường DR)',
+    baseUrl: 'https://dr.landbase.vn',
+    webappUrl: 'https://dr.landbase.vn',
+    gatewayUrl: process.env.DR_GATEWAY_URL || 'https://dev-gateway.laand.vn',
+    username: process.env.DR_USERNAME || process.env.DEV_USERNAME || process.env.TEST_USERNAME || 'usert1',
+    password: process.env.DR_PASSWORD || process.env.DEV_PASSWORD || process.env.TEST_PASSWORD || 'Enao@123',
+    badge: '🛡️ Disaster Recovery / DR (https://dr.landbase.vn)',
+  },
 };
 
 const resolveEnv = (rawChoice, defaultKey = 'prod') => {
   if (!rawChoice) return envConfigs[defaultKey];
   const val = String(rawChoice).trim().toLowerCase();
+  if (val === '4' || val === 'dr' || val === 'disaster-recovery' || val.includes('dr.landbase.vn')) {
+    return envConfigs.dr;
+  }
   if (val === '1' || val === 'prod' || val === 'production' || val.includes('landbase.vn')) {
     return envConfigs.prod;
   }
@@ -185,15 +198,16 @@ const resolveEnv = (rawChoice, defaultKey = 'prod') => {
   }
   if (val.startsWith('http://') || val.startsWith('https://')) {
     const isDev = val.includes('dev');
-    const isPpe = val.includes('laand.vn');
+    const isDr = val.includes('dr.landbase.vn');
+    const isPpe = val.includes('laand.vn') && !isDev;
     return {
-      key: isDev ? 'dev' : (isPpe ? 'ppe' : 'prod'),
+      key: isDev ? 'dev' : (isDr ? 'dr' : (isPpe ? 'ppe' : 'prod')),
       name: `Custom URL (${val})`,
       baseUrl: val,
       webappUrl: val,
       gatewayUrl: envConfigs.dev.gatewayUrl,
-      username: (isDev || isPpe) ? 'usert1' : 'user',
-      password: (isDev || isPpe) ? 'Enao@123' : 'Enao@1234',
+      username: (isDev || isPpe || isDr) ? 'usert1' : 'user',
+      password: (isDev || isPpe || isDr) ? 'Enao@123' : 'Enao@1234',
       badge: `🌐 Custom URL (${val})`,
     };
   }
@@ -227,16 +241,17 @@ async function main() {
     console.log(`✅ Môi trường từ tham số dòng lệnh: ${selectedEnv.badge}\n`);
   } else {
     console.log('--- BƯỚC 1: CHỌN MÔI TRƯỜNG KIỂM THỬ (ENVIRONMENT) ---');
-    console.log('  1. 🚀 Production      (Môi trường Thật - https://landbase.vn)');
-    console.log('  2. 🛠️ Development     (Môi trường DEV  - https://dev-webapp.laand.vn)');
-    console.log('  3. 🧪 Pre-Production  (Môi trường PPE  - https://laand.vn)');
-    const envAns = await askQuestion('\n👉 Nhập lựa chọn Môi trường (1-3) [Mặc định: 1 - Production]: ');
+    console.log('  1. 🚀 Production        (Môi trường Thật - https://landbase.vn)');
+    console.log('  2. 🛠️ Development       (Môi trường DEV  - https://dev-webapp.laand.vn)');
+    console.log('  3. 🧪 Pre-Production    (Môi trường PPE  - https://laand.vn)');
+    console.log('  4. 🛡️ Disaster Recovery (Môi trường DR   - https://dr.landbase.vn)');
+    const envAns = await askQuestion('\n👉 Nhập lựa chọn Môi trường (1-4) [Mặc định: 1 - Production]: ');
     selectedEnv = resolveEnv(envAns, 'prod');
     console.log(`\n✅ Đã chọn môi trường: ${selectedEnv.badge}\n`);
   }
 
   // =========================================================================
-  // CHỌN TÀI KHOẢN KIỂM THỬ (TEST ACCOUNT CHO DEV & PPE)
+  // CHỌN TÀI KHOẢN KIỂM THỬ (TEST ACCOUNT CHO DEV, PPE & DR)
   // =========================================================================
   const devAccounts = [
     { username: 'usert1', password: 'Enao@123', label: 'Tài khoản chính (usert1)' },
@@ -257,7 +272,7 @@ async function main() {
       selectedEnv.password = getArgVal('--pass') || getArgVal('--password') || 'Enao@123';
     }
     console.log(`👤 Tài khoản từ tham số dòng lệnh: ${selectedEnv.username}\n`);
-  } else if (selectedEnv.key === 'dev' || selectedEnv.key === 'ppe') {
+  } else if (selectedEnv.key === 'dev' || selectedEnv.key === 'ppe' || selectedEnv.key === 'dr') {
     console.log(`--- CHỌN TÀI KHOẢN TEST ${selectedEnv.key.toUpperCase()} (ACCOUNT) ---`);
     devAccounts.forEach((acc, idx) => {
       console.log(`  ${idx + 1}. 👤 ${acc.username} - ${acc.label}`);
@@ -430,7 +445,8 @@ async function main() {
 
     child.on('exit', (code) => {
       console.log(`\n✨ Quá trình kiểm thử API hoàn tất với mã thoát: ${code}`);
-      console.log(`👉 Bạn có thể xem báo cáo HTML bằng lệnh: npx playwright show-report artifacts/playwright-report\n`);
+      console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report`);
+      console.log(`   (hoặc: npx playwright show-report projects/landbase-e2e-tests/artifacts/playwright-report)\n`);
     });
     return;
   }
@@ -460,8 +476,8 @@ async function main() {
     console.log('  1. Chạy ẩn (Headless - Chạy ngầm trong nền, nhanh nhất)');
     console.log('  2. Mở trình duyệt trực quan (Headed - Mở cửa sổ browser để người dùng xem live)');
     console.log('  3. Mở Playwright UI Mode (--ui - Giao diện trực quan chọn từng test & xem live)');
-    const ans = await askQuestion('\n👉 Nhập lựa chọn của bạn (1-3) [Mặc định: 2 - Mở trình duyệt]: ');
-    headedChoice = ans.trim() || '2';
+    const ans = await askQuestion('\n👉 Nhập lựa chọn của bạn (1-3) [Mặc định: 1 - Chạy ẩn Headless]: ');
+    headedChoice = ans.trim() || '1';
   }
 
   if (!workerChoice) {
@@ -514,6 +530,8 @@ async function main() {
 
   child.on('exit', (code) => {
     console.log(`\n✨ Quá trình kiểm thử Web hoàn tất với mã thoát: ${code}`);
+    console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report`);
+    console.log(`   (hoặc: npx playwright show-report projects/landbase-e2e-tests/artifacts/playwright-report)\n`);
   });
 }
 

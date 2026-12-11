@@ -23,7 +23,7 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     });
 
     // 3. Đợi modal Hòm thư hiển thị
-    const dialog = page.locator('div[role="dialog"]').first();
+    const dialog = page.locator('div[role="dialog"]').filter({ hasText: /Hòm thư LandBase/i }).first();
     await expect(dialog).toBeVisible({ timeout: 15000 });
     return dialog;
   }
@@ -52,8 +52,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     await dialog.locator('#feedback-email').fill(randomEmail);
 
     // Mở dropdown Vấn đề và chọn "Góp ý"
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
 
     // Điền nội dung
     await dialog.locator('#feedback-content').fill(testContent);
@@ -129,8 +129,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
 
     await dialog.locator('#feedback-name').fill('Lê Sai Email');
     await dialog.locator('#feedback-email').fill('not-an-email@'); // Email không hợp lệ
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Nội dung kiểm tra email sai định dạng.');
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();
@@ -201,8 +201,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     const dialog = await openFeedbackModal(page);
     await dialog.locator('#feedback-name').fill('Trần Thị B');
     await dialog.locator('#feedback-email').fill('invalid-email@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Nội dung phản hồi thử nghiệm lỗi 400.');
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();
@@ -229,8 +229,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     const dialog = await openFeedbackModal(page);
     await dialog.locator('#feedback-name').fill('Người Dùng Gửi Nhanh');
     await dialog.locator('#feedback-email').fill('spam_check@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Lỗi luồng")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Lỗi luồng")').or(page.getByRole('button', { name: 'Lỗi luồng', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Kiểm tra thông báo rate limit 5 phút.');
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();
@@ -269,8 +269,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     const dialog = await openFeedbackModal(page);
     await dialog.locator('#feedback-name').fill('Nguyễn Retry');
     await dialog.locator('#feedback-email').fill('retry@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Thử nghiệm cơ chế retry sau khi lỗi 500.');
 
     const submitBtn = dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")');
@@ -297,8 +297,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     const dialog = await openFeedbackModal(page);
     await dialog.locator('#feedback-name').fill('Người Mất Mạng');
     await dialog.locator('#feedback-email').fill('offline@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Kiểm tra xử lý khi ngắt kết nối Internet.');
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();
@@ -332,8 +332,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     const dialog = await openFeedbackModal(page);
     await dialog.locator('#feedback-name').fill('Trần Chống Spam');
     await dialog.locator('#feedback-email').fill('antispam@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Lỗi màn hình")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Lỗi màn hình")').or(page.getByRole('button', { name: 'Lỗi màn hình', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('Kiểm tra chống bấm gửi liên tiếp.');
 
     const submitBtn = dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")');
@@ -373,8 +373,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
     // Nhập các chuỗi chứa mã script độc hại
     await dialog.locator('#feedback-name').fill('<script>alert("XSS_NAME")</script>');
     await dialog.locator('#feedback-email').fill('xss_safe@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Góp ý")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Góp ý")').or(page.getByRole('button', { name: 'Góp ý', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill('<img src=x onerror=alert("XSS_CONTENT")> Nội dung kiểm tra bảo mật.');
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();
@@ -391,12 +391,12 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
   test('TC-UI-API-014: Kiểm tra dropdown Vấn đề hiển thị đầy đủ 4 danh mục ("Dữ liệu", "Góp ý", "Lỗi luồng", "Lỗi màn hình")', async ({ page }) => {
     const dialog = await openFeedbackModal(page);
 
-    await dialog.locator('#feedback-type').click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
     await page.waitForTimeout(400);
 
     const expectedOptions = ['Dữ liệu', 'Góp ý', 'Lỗi luồng', 'Lỗi màn hình'];
     for (const opt of expectedOptions) {
-      const optionLocator = page.locator(`[role="option"]:has-text("${opt}")`).first();
+      const optionLocator = page.locator(`[role="option"]:has-text("${opt}")`).or(page.getByRole('button', { name: opt, exact: true })).first();
       await expect(optionLocator).toBeVisible();
     }
 
@@ -423,8 +423,8 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
 
     await dialog.locator('#feedback-name').fill('Phạm Quốc Đạt');
     await dialog.locator('#feedback-email').fill('dat.pham@example.com');
-    await dialog.locator('#feedback-type').click();
-    await page.locator('[role="option"]:has-text("Dữ liệu")').first().click();
+    await dialog.locator('#feedback-type, button[aria-label="Vấn đề"], button:has-text("Chọn vấn đề")').first().click();
+    await page.locator('[role="option"]:has-text("Dữ liệu")').or(page.getByRole('button', { name: 'Dữ liệu', exact: true })).first().click();
     await dialog.locator('#feedback-content').fill(multiLineContent);
 
     await dialog.locator('button[type="submit"]:has-text("Gửi thư góp ý")').click();

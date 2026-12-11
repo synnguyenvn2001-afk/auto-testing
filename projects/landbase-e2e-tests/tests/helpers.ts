@@ -58,9 +58,11 @@ export async function dismissGuideIfPresent(page: Page) {
  * Logs in with the test user credentials if not already logged in.
  */
 export async function loginIfNeeded(page: Page) {
-  // 1. Kiểm tra trạng thái ĐÃ ĐĂNG NHẬP từ storageState Token (Nút Đăng xuất hoặc Link Tài khoản)
-  const loggedInState = page.locator('button:has-text("Đăng xuất"), a[href*="tong-quan-tai-khoan"]').first();
-  if (await loggedInState.isVisible({ timeout: 2000 }).catch(() => false)) {
+  // 1. Kiểm tra trạng thái ĐÃ ĐĂNG NHẬP: không thấy nút Đăng nhập ở Header và có avatar/menu user hoặc nút Đăng xuất
+  const guestLoginBtn = page.locator('#login-trigger-btn, header button:has-text("Đăng nhập")').first();
+  const isGuestVisible = await guestLoginBtn.isVisible({ timeout: 2000 }).catch(() => false);
+  const loggedInState = page.locator('button:has-text("Đăng xuất"), button[aria-label="Menu"], button[aria-label="Thông báo"]').first();
+  if (!isGuestVisible && await loggedInState.isVisible({ timeout: 2000 }).catch(() => false)) {
     return; // Đã có Token hợp lệ từ storageState, bỏ qua bước đăng nhập!
   }
 
@@ -92,9 +94,10 @@ export async function loginIfNeeded(page: Page) {
     // Chờ ô nhập username sẵn sàng đến 10000ms
     if (await usernameInput.isVisible({ timeout: 10000 }).catch(() => false)) {
       const isDev = (process.env.TEST_ENV === 'dev') || (process.env.BASE_URL || '').includes('dev');
+      const isDr = (process.env.TEST_ENV === 'dr') || (process.env.BASE_URL || '').includes('dr.landbase.vn');
       const isPpe = (process.env.TEST_ENV === 'ppe') || ((process.env.BASE_URL || '').includes('laand.vn') && !(process.env.BASE_URL || '').includes('dev'));
-      const testUsername = process.env.TEST_USERNAME || (isDev || isPpe ? 'usert1' : 'user');
-      const testPassword = process.env.TEST_PASSWORD || (isDev || isPpe ? 'Enao@123' : 'Enao@1234');
+      const testUsername = process.env.TEST_USERNAME || (isDev || isPpe || isDr ? 'usert1' : 'user');
+      const testPassword = process.env.TEST_PASSWORD || (isDev || isPpe || isDr ? 'Enao@123' : 'Enao@1234');
 
       await usernameInput.fill(testUsername).catch(() => {});
       await passwordInput.fill(testPassword).catch(() => {});

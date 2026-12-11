@@ -237,9 +237,10 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(usernameInput).toBeVisible();
 
       const isDev = (process.env.TEST_ENV === 'dev') || (process.env.BASE_URL || '').includes('dev');
+      const isDr = (process.env.TEST_ENV === 'dr') || (process.env.BASE_URL || '').includes('dr.landbase.vn');
       const isPpe = (process.env.TEST_ENV === 'ppe') || ((process.env.BASE_URL || '').includes('laand.vn') && !(process.env.BASE_URL || '').includes('dev'));
-      const testUsername = process.env.TEST_USERNAME || (isDev || isPpe ? 'usert1' : 'user');
-      const testPassword = process.env.TEST_PASSWORD || (isDev || isPpe ? 'Enao@123' : 'Enao@1234');
+      const testUsername = process.env.TEST_USERNAME || (isDev || isPpe || isDr ? 'usert1' : 'user');
+      const testPassword = process.env.TEST_PASSWORD || (isDev || isPpe || isDr ? 'Enao@123' : 'Enao@1234');
 
       await usernameInput.fill(testUsername);
       await passwordInput.fill(testPassword);
