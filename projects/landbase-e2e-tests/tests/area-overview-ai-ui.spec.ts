@@ -4,38 +4,17 @@ import { skipOnboardingTour } from './helpers';
 /**
  * ============================================================================
  * BỘ KIỂM THỬ TỰ ĐỘNG GIAO DIỆN (WEB UI E2E) – LANDBASE
- * CHỨC NĂNG: PHÂN TÍCH KHU VỰC BẰNG AI & XEM BÁO CÁO AI TỪ ĐÂY
+ * CHỨC NĂNG: PHÂN TÍCH THỊ TRƯỜNG BẰNG AI & BÁO CÁO ĐỊA PHƯƠNG TRONG XEM CHI TIẾT
  * ----------------------------------------------------------------------------
  * Ứng dụng kiểm thử: https://dev-webapp.laand.vn (hoặc BASE_URL)
  * Màn hình liên quan:
- *   1. Popup "Tổng quan khu vực" / "Chi tiết bất động sản" (trên /ban-do & /tin-rao-vat)
- *      - Khối "PHÂN TÍCH KHU VỰC BẰNG AI" (LocalityOverviewCard)
- *   2. Màn hình "BÁO CÁO ĐỊA PHƯƠNG" (/bao-cao-dia-phuong?reportId=...&latitude=...&longitude=...)
- *      - Hiển thị báo cáo chi tiết do AI tổng hợp theo địa phương
- *      - Quy hoạch, Giá thị trường, Hạ tầng, Tiện ích
- *      - Quy tắc mở khóa bằng Vàng (Gold)
+ *   - Popup "Tổng quan khu vực" (trên /ban-do -> Tìm kiếm tọa độ -> Xem chi tiết)
+ *   - Khối "Phân tích thị trường bằng AI": thẻ Cấp Tỉnh/TP (Miễn phí),
+ *     thẻ Cấp Phường/Xã (Chuyên sâu), bung toàn văn ngay trong popup, nút PDF & mua Vàng
  * ============================================================================
  */
 
 const WEBAPP_URL = process.env.WEBAPP_BASE_URL || process.env.BASE_URL || 'https://dev-webapp.laand.vn';
-
-// Tọa độ mẫu chuẩn kiểm thử tại Hà Nội (có báo cáo hiện hành)
-const SAMPLE_LOCATION = {
-  label: 'Phường Ô Chợ Dừa, Quận Đống Đa, Thành phố Hà Nội',
-  province: 'Thành phố Hà Nội',
-  district: 'Quận Đống Đa',
-  ward: 'Phường Ô Chợ Dừa',
-  latitude: '21.019301',
-  longitude: '105.826367',
-  reportId: 'mock-report-ha-noi-cau-giay-yen-hoa-21.0193-105.8264',
-  localityName: 'Phường Yên Hòa, quận Cầu Giấy, Hà Nội',
-};
-
-// Tọa độ không có báo cáo
-const NO_REPORT_LOCATION = {
-  latitude: '8.3434',
-  longitude: '4.5656',
-};
 
 /**
  * Đính kèm bằng chứng kiểm thử (JSON metadata + Ảnh chụp màn hình) vào HTML Report
@@ -78,25 +57,27 @@ async function clearOverlays(page: Page) {
   }).catch(() => {});
 }
 
+/** Đóng tour tìm kiếm mới nếu nó che các điều khiển bản đồ trong lần chạy đầu. */
+async function closeSearchGuide(page: Page) {
+  const guide = page.getByRole('dialog', { name: /Tìm kiếm/i });
+  if (!(await guide.isVisible().catch(() => false))) return;
+
+  const closeButton = guide.getByRole('button', { name: /Close|Đóng/i });
+  if (await closeButton.isVisible().catch(() => false)) {
+    await closeButton.click();
+    await expect(guide).toBeHidden({ timeout: 3000 });
+  }
+}
+
 /**
  * Helper mở Modal Chi tiết BĐS / Tổng quan khu vực có chứa khối "Phân tích khu vực bằng AI"
  * Thao tác chuẩn: /ban-do -> Tìm kiếm tọa độ mẫu -> Bấm nút "Xem chi tiết" -> Modal "Tổng quan khu vực"
  */
-async function openPropertyOverviewModal(page: Page, customApiReport?: any) {
-  // Mock API nếu cần kiểm thử theo kịch bản tùy biến
-  if (customApiReport !== undefined) {
-    await page.route(url => url.pathname.includes('/api/locality-report') || url.pathname.includes('/locality-report'), async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(customApiReport),
-      });
-    });
-  }
-
+async function openPropertyOverviewModal(page: Page) {
   await page.goto(`${WEBAPP_URL}/ban-do`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await clearOverlays(page);
   await skipOnboardingTour(page);
+  await closeSearchGuide(page);
 
   // Nhập tọa độ kiểm thử vào ô tìm kiếm trên /ban-do
   const searchInput = page.locator('input[placeholder*="Tìm kiếm khu vực"], input[placeholder*="Tìm kiếm"]').first();
@@ -107,6 +88,7 @@ async function openPropertyOverviewModal(page: Page, customApiReport?: any) {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(2000);
   await clearOverlays(page);
+  await closeSearchGuide(page);
 
   // Click vào nút "Xem chi tiết" trên card thông tin bên trái
   const detailBtn = page.locator('button:has-text("Xem chi tiết")').first();
@@ -172,7 +154,7 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
 
       // Kiểm tra dòng mô tả giới thiệu (UI mới hoặc UI cũ)
       const desc = modal.locator('p, div, span').filter({
-        hasText: /Báo cáo cấp Tỉnh\/TP miễn phí|Xem báo cáo phân tích đã được LandBase cập nhật cho địa phương này/i,
+        hasText: /Báo cáo cấp Tỉnh\/TP miễn phí|Xem báo cáo phân tích đã được LandBase cập nhật cho địa phương này|Xem nhanh tóm tắt cấp Tỉnh\/TP\s*&\s*Phường\/Xã/i,
       }).first();
 
       await expect(desc).toBeVisible({ timeout: 10000 });
@@ -182,38 +164,7 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
         descText,
       });
 
-      expect(descText).toMatch(/Báo cáo cấp Tỉnh\/TP miễn phí|Xem báo cáo phân tích đã được LandBase cập nhật cho địa phương này/i);
-    });
-
-    test('UI-AI-004: Hiển thị nút "Xem báo cáo địa phương" hoặc trạng thái chưa có báo cáo trong khối Phân tích AI', async ({ page }, testInfo) => {
-      const mockReportData = {
-        available: true,
-        report: {
-          reportId: SAMPLE_LOCATION.reportId,
-          locality: SAMPLE_LOCATION.localityName,
-          province: SAMPLE_LOCATION.province,
-          district: SAMPLE_LOCATION.district,
-          ward: SAMPLE_LOCATION.ward,
-          updatedAt: '2026-10-20T08:00:00.000Z',
-          costGold: 1,
-        },
-      };
-
-      const modal = await openPropertyOverviewModal(page, mockReportData);
-
-      // Tìm nút "Xem báo cáo địa phương" hoặc thông báo trạng thái chưa có báo cáo
-      const reportBtn = modal.locator('a, button').filter({ hasText: /Xem báo cáo|Mở khóa/i }).first();
-      const emptyNotice = modal.locator('text=/Chưa có báo cáo phân tích hiện hành/i').first();
-      const hasBtn = await reportBtn.isVisible({ timeout: 5000 }).catch(() => false);
-      const hasEmpty = await emptyNotice.isVisible({ timeout: 3000 }).catch(() => false);
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-004', {
-        hasReportButton: hasBtn,
-        hasEmptyNotice: hasEmpty,
-        buttonText: hasBtn ? (await reportBtn.innerText()).trim() : null,
-      });
-
-      expect(hasBtn || hasEmpty).toBe(true);
+      expect(descText).toMatch(/Báo cáo cấp Tỉnh\/TP miễn phí|Xem báo cáo phân tích đã được LandBase cập nhật cho địa phương này|Xem nhanh tóm tắt cấp Tỉnh\/TP\s*&\s*Phường\/Xã/i);
     });
 
     test('UI-AI-005: Người dùng chưa đăng nhập (Guest) -> Hiển thị nút "Đăng nhập" và bấm vào mở Modal Đăng nhập', async ({ browser }, testInfo) => {
@@ -303,129 +254,10 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
   });
 
   // ============================================================================
-  // NHÓM 2: ĐIỀU HƯỚNG & XEM BÁO CÁO AI TỪ ĐÂY (UI-AI-008 -> UI-AI-014)
+  // NHÓM 2: TƯƠNG TÁC POPUP TỔNG QUAN KHU VỰC (UI-AI-012 & UI-AI-014)
+  // (Đã bỏ các case cũ điều hướng sang trang /bao-cao-dia-phuong không còn dùng)
   // ============================================================================
-  test.describe('Nhóm 2: Điều hướng & Xem Báo cáo AI từ đây (Mục F - AI-F-001 .. AI-F-012)', () => {
-
-    test('UI-AI-008: Click "Xem báo cáo địa phương" điều hướng chính xác sang URL /bao-cao-dia-phuong kèm query parameters', async ({ page }, testInfo) => {
-      const modal = await openPropertyOverviewModal(page);
-
-      const reportLink = modal.locator('a:has-text("Xem báo cáo địa phương"), button:has-text("Xem báo cáo địa phương")').first();
-      if (!(await reportLink.isVisible({ timeout: 5000 }).catch(() => false))) {
-        const emptyNotice = modal.locator('text=/Chưa có báo cáo phân tích hiện hành/i').first();
-        await expect(emptyNotice).toBeVisible({ timeout: 5000 });
-        await attachUiEvidence(page, testInfo, 'UI-AI-008', {
-          note: 'Địa bàn tọa độ mẫu chưa có báo cáo AI trên DEV; hiển thị thông báo trống đúng quy chuẩn.',
-        });
-        return;
-      }
-
-      // Lấy href hoặc click điều hướng
-      const href = await reportLink.getAttribute('href');
-      let targetUrl = '';
-      if (href) {
-        expect(href).toContain('/bao-cao-dia-phuong');
-        targetUrl = href.startsWith('http') ? href : `${WEBAPP_URL}${href}`;
-        await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      } else {
-        const [newPage] = await Promise.all([
-          page.context().waitForEvent('page', { timeout: 10000 }).catch(() => null),
-          reportLink.click({ force: true }),
-        ]);
-        if (newPage) {
-          await newPage.waitForLoadState('domcontentloaded');
-          targetUrl = newPage.url();
-        } else {
-          targetUrl = page.url();
-        }
-      }
-      await clearOverlays(page);
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-008', {
-        targetUrl,
-        reportLinkHref: href,
-      });
-
-      expect(targetUrl).toContain('/bao-cao-dia-phuong');
-    });
-
-    test('UI-AI-009: Màn hình Báo cáo địa phương hiển thị đúng tiêu đề "BÁO CÁO ĐỊA PHƯƠNG", nhãn "AI", địa bàn và ngày cập nhật', async ({ page }, testInfo) => {
-      const reportUrl = `${WEBAPP_URL}/bao-cao-dia-phuong?reportId=${SAMPLE_LOCATION.reportId}&latitude=${SAMPLE_LOCATION.latitude}&longitude=${SAMPLE_LOCATION.longitude}`;
-      await page.goto(reportUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await clearOverlays(page);
-
-      // 1. Tiêu đề "BÁO CÁO ĐỊA PHƯƠNG"
-      const reportTitle = page.locator('text=/BÁO CÁO ĐỊA PHƯƠNG/i').first();
-      await expect(reportTitle).toBeVisible({ timeout: 15000 });
-
-      // 2. Nhãn "AI"
-      const aiBadge = page.locator('text=/^AI$/i').first();
-      await expect(aiBadge).toBeVisible();
-
-      // 3. Tên địa bàn và ngày cập nhật
-      const localityText = page.locator(`text=/${SAMPLE_LOCATION.ward}|${SAMPLE_LOCATION.district}|Hà Nội/i`).first();
-      await expect(localityText).toBeVisible();
-
-      const updateDate = page.locator('text=/Cập nhật/i').first();
-      await expect(updateDate).toBeVisible();
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-009', {
-        title: await reportTitle.innerText(),
-        locality: await localityText.innerText(),
-        updatedAt: await updateDate.innerText(),
-      });
-    });
-
-    test('UI-AI-010: Hiển thị đầy đủ 4 tab nội dung phân tích AI chuyên sâu: Quy hoạch, Giá thị trường, Hạ tầng, Tiện ích', async ({ page }, testInfo) => {
-      const reportUrl = `${WEBAPP_URL}/bao-cao-dia-phuong?reportId=${SAMPLE_LOCATION.reportId}&latitude=${SAMPLE_LOCATION.latitude}&longitude=${SAMPLE_LOCATION.longitude}`;
-      await page.goto(reportUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await clearOverlays(page);
-
-      // Kiểm tra 4 nhóm nội dung phân tích cốt lõi
-      const tabQuyHoach = page.locator('button, div, span').filter({ hasText: /^Quy hoạch$/i }).first();
-      const tabGiaThiTruong = page.locator('button, div, span').filter({ hasText: /^Giá thị trường$/i }).first();
-      const tabHaTang = page.locator('button, div, span').filter({ hasText: /^Hạ tầng$/i }).first();
-      const tabTienIch = page.locator('button, div, span').filter({ hasText: /^Tiện ích$/i }).first();
-
-      await expect(tabQuyHoach).toBeVisible({ timeout: 10000 });
-      await expect(tabGiaThiTruong).toBeVisible({ timeout: 10000 });
-      await expect(tabHaTang).toBeVisible({ timeout: 10000 });
-      await expect(tabTienIch).toBeVisible({ timeout: 10000 });
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-010', {
-        hasQuyHoach: await tabQuyHoach.isVisible(),
-        hasGiaThiTruong: await tabGiaThiTruong.isVisible(),
-        hasHaTang: await tabHaTang.isVisible(),
-        hasTienIch: await tabTienIch.isVisible(),
-      });
-    });
-
-    test('UI-AI-011: Hiển thị chi phí mở khóa Vàng (1 Vàng) và nút hành động "Kiểm tra số dư và xem báo cáo"', async ({ page }, testInfo) => {
-      const reportUrl = `${WEBAPP_URL}/bao-cao-dia-phuong?reportId=${SAMPLE_LOCATION.reportId}&latitude=${SAMPLE_LOCATION.latitude}&longitude=${SAMPLE_LOCATION.longitude}`;
-      await page.goto(reportUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await clearOverlays(page);
-
-      // 1. Kiểm tra hiển thị mức phí Vàng (ví dụ: 1 Vàng)
-      const goldCost = page.locator('text=/\\d+\\s*Vàng/i').first();
-      await expect(goldCost).toBeVisible({ timeout: 10000 });
-      const costText = (await goldCost.innerText()).trim();
-
-      // 2. Nút hành động "Kiểm tra số dư và xem báo cáo"
-      const actionBtn = page.locator('button:has-text("Kiểm tra số dư và xem báo cáo"), button:has-text("Xem báo cáo"), button:has-text("Mở khóa")').first();
-      await expect(actionBtn).toBeVisible({ timeout: 10000 });
-
-      // 3. Nút "Xuất báo cáo" (Download / Print)
-      const exportBtn = page.locator('button:has-text("Xuất báo cáo")').first();
-      await expect(exportBtn).toBeVisible({ timeout: 10000 });
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-011', {
-        costText,
-        actionButtonText: (await actionBtn.innerText()).trim(),
-        exportButtonText: (await exportBtn.innerText()).trim(),
-      });
-
-      expect(costText).toContain('Vàng');
-    });
+  test.describe('Nhóm 2: Tương tác Popup Tổng quan khu vực (UI-AI-012 & UI-AI-014)', () => {
 
     test('UI-AI-012: Không trừ Vàng của người dùng khi chỉ mới mở popup Tổng quan khu vực trên bản đồ', async ({ page }, testInfo) => {
       // Truy cập trang để lấy số dư Vàng hiện tại
@@ -452,29 +284,8 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
       await attachUiEvidence(page, testInfo, 'UI-AI-012', {
         initialGold,
         popupOpened: true,
-        message: 'Khẳng định Vàng được bảo toàn, chỉ trừ Vàng khi thực sự xác nhận mở khóa báo cáo tại màn đích.',
+        message: 'Khẳng định Vàng được bảo toàn, chỉ trừ Vàng khi thực sự xác nhận mở khóa báo cáo.',
       });
-    });
-
-    test('UI-AI-013: Màn hình rỗng (Empty State) khi địa bàn chưa có báo cáo: "Chưa có báo cáo hiện hành cho địa bàn này."', async ({ page }, testInfo) => {
-      // Truy cập trang báo cáo với tọa độ không có dữ liệu
-      const emptyUrl = `${WEBAPP_URL}/bao-cao-dia-phuong?latitude=${NO_REPORT_LOCATION.latitude}&longitude=${NO_REPORT_LOCATION.longitude}`;
-      await page.goto(emptyUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      await clearOverlays(page);
-
-      // Kiểm tra tiêu đề và thông điệp empty state
-      const emptyTitle = page.locator('h1, h2, h3, p').filter({ hasText: /^Chưa có báo cáo hiện hành$/i }).first();
-      await expect(emptyTitle).toBeVisible({ timeout: 15000 });
-
-      const emptySub = page.locator('text=/Chưa có báo cáo hiện hành cho địa bàn này/i').first();
-      await expect(emptySub).toBeVisible();
-
-      await attachUiEvidence(page, testInfo, 'UI-AI-013', {
-        emptyTitle: await emptyTitle.innerText(),
-        emptySub: await emptySub.innerText(),
-      });
-
-      expect(await emptySub.innerText()).toContain('Chưa có báo cáo hiện hành cho địa bàn này');
     });
 
     test('UI-AI-014: Đóng popup Tổng quan khu vực bằng nút Đóng X trả về giao diện bản đồ sạch sẽ', async ({ page }, testInfo) => {
@@ -496,6 +307,321 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
       await attachUiEvidence(page, testInfo, 'UI-AI-014', {
         modalHidden: true,
         currentUrl: page.url(),
+      });
+    });
+  });
+
+  // ============================================================================
+  // NHÓM 3: GIAO DIỆN BÁO CÁO ĐỊA PHƯƠNG TRONG XEM CHI TIẾT (MAP 1-1 API MỤC E & F)
+  // Dữ liệu thực tế trên DEV:
+  //   - Cấp Tỉnh (Miễn phí): Hải Phòng, Hưng Yên, Ninh Bình
+  //   - Cấp Phường/Xã (Chuyên sâu): Hồng Hà, Nghĩa Đô, Bạch Mai (Hà Nội)
+  // ============================================================================
+  test.describe('Nhóm 3: Giao diện Báo cáo địa phương trong Xem chi tiết (UI-LR-001 .. UI-LR-014)', () => {
+    const DEV_REPORT_LOCATIONS = {
+      haiPhong: { name: 'Thành phố Hải Phòng', coords: '20.8449, 106.6881', level: 'PROVINCE' },
+      hungYen: { name: 'Tỉnh Hưng Yên', coords: '20.6464, 106.0511', level: 'PROVINCE' },
+      ninhBinh: { name: 'Tỉnh Ninh Bình', coords: '20.2506, 105.9745', level: 'PROVINCE' },
+      hongHa: { name: 'Phường Hồng Hà', coords: '21.04108, 105.85028', level: 'WARD' },
+      nghiaDo: { name: 'Phường Nghĩa Đô', coords: '21.0475, 105.7985', level: 'WARD' },
+      bachMai: { name: 'Phường Bạch Mai', coords: '21.0035, 105.8515', level: 'WARD' },
+      noReport: { name: 'Vị trí không có báo cáo', coords: '21.017377, 105.834759', level: 'NONE' },
+    };
+
+    async function openOverviewAtCoords(page: Page, coords: string) {
+      await page.goto(`${WEBAPP_URL}/ban-do`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await skipOnboardingTour(page);
+      await clearOverlays(page);
+      await closeSearchGuide(page);
+
+      const searchInput = page.locator('input[placeholder*="Tìm kiếm khu vực"], input[placeholder*="Tìm kiếm"]').first();
+      await expect(searchInput).toBeVisible({ timeout: 15000 });
+      await searchInput.click({ force: true });
+      await searchInput.fill(coords);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(2500);
+      await clearOverlays(page);
+
+      const detailBtn = page.locator('button:has-text("Xem chi tiết")').first();
+      const modal = page.locator('div[role="dialog"]').filter({ hasText: /Tổng quan khu vực/i }).first();
+      await expect(detailBtn).toBeVisible({ timeout: 15000 });
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await clearOverlays(page);
+        if (await detailBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await detailBtn.click({ force: true });
+        }
+        if (await modal.isVisible({ timeout: 5000 }).catch(() => false)) {
+          break;
+        }
+        await page.waitForTimeout(1000);
+      }
+
+      await expect(modal).toBeVisible({ timeout: 15000 });
+      await expect(modal.locator('text=/Phân tích thị trường bằng AI/i').first()).toBeVisible({ timeout: 10000 });
+      return modal;
+    }
+
+    test('UI-LR-001 [AI-E-004/F-004]: Cấp Tỉnh/TP có báo cáo (Hải Phòng) hiển thị thẻ Miễn phí, tiêu đề, nút Xem chi tiết và PDF', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.haiPhong.coords);
+      const modalText = await modal.innerText();
+
+      await expect(modal.getByText(/CẤP TỈNH \/ THÀNH PHỐ/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Miễn phí/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS cấp Tỉnh.*Hải Phòng/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('button:has-text("Xem chi tiết")').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('button:has-text("PDF")').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-001', {
+        location: DEV_REPORT_LOCATIONS.haiPhong,
+        hasFreeBadge: /Miễn phí/i.test(modalText),
+        hasPdfButton: true,
+      });
+    });
+
+    test('UI-LR-002 [AI-E-004]: Cấp Tỉnh/TP có báo cáo (Tỉnh Hưng Yên) hiển thị đúng thẻ báo cáo Miễn phí', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.hungYen.coords);
+
+      await expect(modal.getByText(/CẤP TỈNH \/ THÀNH PHỐ/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS cấp Tỉnh.*Hưng Yên/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Miễn phí/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('button:has-text("Xem chi tiết")').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-002', { location: DEV_REPORT_LOCATIONS.hungYen });
+    });
+
+    test('UI-LR-003 [AI-E-004]: Cấp Tỉnh/TP có báo cáo (Tỉnh Ninh Bình) hiển thị đúng thẻ báo cáo Miễn phí', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.ninhBinh.coords);
+
+      await expect(modal.getByText(/CẤP TỈNH \/ THÀNH PHỐ/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS cấp Tỉnh.*Ninh Bình/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Miễn phí/i').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('button:has-text("Xem chi tiết")').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-003', { location: DEV_REPORT_LOCATIONS.ninhBinh });
+    });
+
+    test('UI-LR-004 [AI-E-005/F-005]: Cấp Phường/Xã có báo cáo chuyên sâu (Phường Hồng Hà) hiển thị badge Chuyên sâu, tiêu đề và nút Mua/Xem chi tiết', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.hongHa.coords);
+
+      await expect(modal.getByText(/CẤP PHƯỜNG \/ XÃ \(CHUYÊN SÂU\)/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS Phường Hồng Hà/i').first()).toBeVisible({ timeout: 10000 });
+
+      const buyBtn = modal.locator('button').filter({ hasText: /Mua \d+ Vàng/i }).first();
+      const viewBtn = modal.locator('button:has-text("Xem chi tiết")').first();
+      const hasBuy = await buyBtn.isVisible({ timeout: 3000 }).catch(() => false);
+      const hasView = await viewBtn.isVisible({ timeout: 3000 }).catch(() => false);
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-004', {
+        location: DEV_REPORT_LOCATIONS.hongHa,
+        hasBuyButton: hasBuy,
+        hasViewDetailButton: hasView,
+        actionLabel: hasBuy ? (await buyBtn.innerText()).trim() : (hasView ? (await viewBtn.innerText()).trim() : null),
+      });
+
+      expect(hasBuy || hasView).toBe(true);
+    });
+
+    test('UI-LR-005 [AI-E-005]: Cấp Phường/Xã có báo cáo chuyên sâu (Phường Nghĩa Đô) hiển thị đúng thẻ báo cáo', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.nghiaDo.coords);
+
+      await expect(modal.getByText(/CẤP PHƯỜNG \/ XÃ \(CHUYÊN SÂU\)/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS Phường Nghĩa Đô/i').first()).toBeVisible({ timeout: 10000 });
+
+      const actionBtn = modal.locator('button').filter({ hasText: /Mua \d+ Vàng|Xem chi tiết/i }).first();
+      await expect(actionBtn).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-005', {
+        location: DEV_REPORT_LOCATIONS.nghiaDo,
+        actionLabel: (await actionBtn.innerText()).trim(),
+      });
+    });
+
+    test('UI-LR-006 [AI-E-005]: Cấp Phường/Xã có báo cáo chuyên sâu (Phường Bạch Mai) hiển thị đúng thẻ báo cáo', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.bachMai.coords);
+
+      await expect(modal.getByText(/CẤP PHƯỜNG \/ XÃ \(CHUYÊN SÂU\)/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS Phường Bạch Mai/i').first()).toBeVisible({ timeout: 10000 });
+
+      const actionBtn = modal.locator('button').filter({ hasText: /Mua \d+ Vàng|Xem chi tiết/i }).first();
+      await expect(actionBtn).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-006', {
+        location: DEV_REPORT_LOCATIONS.bachMai,
+        actionLabel: (await actionBtn.innerText()).trim(),
+      });
+    });
+
+    test('UI-LR-007 [AI-E-006/F-011]: Khu vực chưa có báo cáo hiển thị thông báo trống và không hiện nút Xem chi tiết / Mua Vàng', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.noReport.coords);
+
+      const emptyMsg = modal.locator('text=/Chưa có báo cáo phân tích hiện hành/i').first();
+      await expect(emptyMsg).toBeVisible({ timeout: 10000 });
+
+      const buyBtn = modal.locator('button').filter({ hasText: /Mua \d+ Vàng/i }).first();
+      const pdfBtn = modal.locator('button:has-text("PDF")').first();
+      await expect(buyBtn).toHaveCount(0);
+      await expect(pdfBtn).toHaveCount(0);
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-007', {
+        emptyMessage: (await emptyMsg.innerText()).trim(),
+      });
+    });
+
+    test('UI-LR-008 [AI-E-002/E-007]: Đổi vị trí từ Hải Phòng (có báo cáo) sang Hồng Hà (Phường) và sang khu vực không có báo cáo cập nhật đúng dữ liệu', async ({ page }, testInfo) => {
+      // Vị trí A: Hải Phòng (Cấp Tỉnh)
+      const modalA = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.haiPhong.coords);
+      await expect(modalA.locator('text=/Báo cáo thị trường BĐS cấp Tỉnh.*Hải Phòng/i').first()).toBeVisible({ timeout: 10000 });
+
+      // Vị trí B: Hồng Hà (Cấp Phường)
+      const modalB = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.hongHa.coords);
+      await expect(modalB.locator('text=/Báo cáo thị trường BĐS Phường Hồng Hà/i').first()).toBeVisible({ timeout: 10000 });
+
+      // Vị trí C: Không có báo cáo
+      const modalC = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.noReport.coords);
+      await expect(modalC.locator('text=/Chưa có báo cáo phân tích hiện hành/i').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-008', {
+        verifiedTransitions: ['Hải Phòng (PROVINCE) -> Hồng Hà (WARD) -> No Report'],
+      });
+    });
+
+    test('UI-LR-009 [AI-F-003/F-008]: Đã đăng nhập bấm "Xem chi tiết" báo cáo Cấp Tỉnh (Hải Phòng) mở rộng toàn văn (PHẦN I..IV), nút đổi thành "Thu gọn nội dung" và không trừ Vàng', async ({ page }, testInfo) => {
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.haiPhong.coords);
+
+      // Ghi nhận số dư Vàng trước khi xem báo cáo miễn phí
+      const goldEl = page.locator('#tour-sidebar-gold, header [class*="amber"], header button:has-text("K")').first();
+      const goldBefore = (await goldEl.isVisible({ timeout: 2000 }).catch(() => false)) ? (await goldEl.innerText()).trim() : null;
+
+      const viewDetailBtn = modal.locator('button:has-text("Xem chi tiết")').first();
+      await expect(viewDetailBtn).toBeVisible({ timeout: 10000 });
+      await viewDetailBtn.click({ force: true });
+
+      // Toàn văn báo cáo mở rộng ngay trong popup và nút chuyển thành "Thu gọn nội dung"
+      const collapseBtn = modal.locator('button:has-text("Thu gọn nội dung")').first();
+      await expect(collapseBtn).toBeVisible({ timeout: 15000 });
+      await expect(modal.locator('text=/PHẦN I/i >> visible=true').first()).toBeVisible({ timeout: 10000 });
+      await expect(modal.locator('text=/PHẦN II/i >> visible=true').first()).toBeVisible({ timeout: 10000 });
+
+      // Thu gọn lại
+      await collapseBtn.click({ force: true });
+      await expect(modal.locator('button:has-text("Xem chi tiết")').first()).toBeVisible({ timeout: 10000 });
+
+      const goldAfter = (await goldEl.isVisible({ timeout: 2000 }).catch(() => false)) ? (await goldEl.innerText()).trim() : null;
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-009', {
+        expandedAndCollapsed: true,
+        goldBefore,
+        goldAfter,
+      });
+
+      if (goldBefore !== null && goldAfter !== null) {
+        expect(goldAfter).toBe(goldBefore);
+      }
+    });
+
+    test('UI-LR-010 [AI-F-001]: Chưa đăng nhập (Guest) bấm "Xem chi tiết" báo cáo Cấp Tỉnh (Hải Phòng) mở Modal Đăng nhập', async ({ browser }, testInfo) => {
+      const guestContext = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+        baseURL: WEBAPP_URL,
+        viewport: { width: 1440, height: 900 },
+      });
+      const guestPage = await guestContext.newPage();
+
+      try {
+        const modal = await openOverviewAtCoords(guestPage, DEV_REPORT_LOCATIONS.haiPhong.coords);
+        await expect(modal.locator('text=/Đăng nhập để xem toàn văn và tải PDF/i').first()).toBeVisible({ timeout: 10000 });
+
+        await modal.locator('button:has-text("Xem chi tiết")').first().click({ force: true });
+
+        const loginModal = guestPage.locator('div[role="dialog"]').filter({ hasText: /Tên đăng nhập|Đăng nhập với Google/i }).first();
+        await expect(loginModal).toBeVisible({ timeout: 10000 });
+
+        await attachUiEvidence(guestPage, testInfo, 'UI-LR-010', {
+          isGuest: true,
+          loginModalOpened: true,
+        });
+      } finally {
+        await guestContext.close();
+      }
+    });
+
+    test('UI-LR-011 [AI-F-002]: Chưa đăng nhập (Guest) bấm nút "Mua ... Vàng" ở báo cáo Cấp Phường/Xã (Hồng Hà) mở Modal Đăng nhập', async ({ browser }, testInfo) => {
+      const guestContext = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+        baseURL: WEBAPP_URL,
+        viewport: { width: 1440, height: 900 },
+      });
+      const guestPage = await guestContext.newPage();
+
+      try {
+        const modal = await openOverviewAtCoords(guestPage, DEV_REPORT_LOCATIONS.hongHa.coords);
+        const buyBtn = modal.locator('button').filter({ hasText: /Mua \d+ Vàng|Xem chi tiết/i }).first();
+        await expect(buyBtn).toBeVisible({ timeout: 10000 });
+        await buyBtn.click({ force: true });
+
+        const loginModal = guestPage.locator('div[role="dialog"]').filter({ hasText: /Tên đăng nhập|Đăng nhập với Google/i }).first();
+        await expect(loginModal).toBeVisible({ timeout: 10000 });
+
+        await attachUiEvidence(guestPage, testInfo, 'UI-LR-011', {
+          isGuest: true,
+          loginModalOpened: true,
+        });
+      } finally {
+        await guestContext.close();
+      }
+    });
+
+    test('UI-LR-012 [AI-F-006/F-007]: Chỉ mở popup Tổng quan khu vực tại Phường Hồng Hà (chưa nhấn Mua) không gọi API trừ/mở khóa Vàng', async ({ page }, testInfo) => {
+      const matchedUnlockUrls: string[] = [];
+      page.on('request', req => {
+        if (req.method() === 'POST' && /unlock|purchase-report|buy-report|buy-document/i.test(req.url())) {
+          matchedUnlockUrls.push(`${req.method()} ${req.url()}`);
+        }
+      });
+
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.hongHa.coords);
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS Phường Hồng Hà/i').first()).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(1000);
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-012', {
+        unlockApiCalled: matchedUnlockUrls.length > 0,
+        matchedUnlockUrls,
+      });
+      expect(matchedUnlockUrls).toEqual([]);
+    });
+
+    test('UI-LR-013 [AI-E-008]: Mở popup ở cùng vị trí Hải Phòng gọi API đọc báo cáo hiện hành (200 OK) và không sinh báo cáo mới', async ({ page }, testInfo) => {
+      const reportCalls: Array<{ status: number; url: string }> = [];
+      page.on('response', res => {
+        if (res.url().includes('/news/report-by-location')) {
+          reportCalls.push({ status: res.status(), url: res.url() });
+        }
+      });
+
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.haiPhong.coords);
+      await expect(modal.locator('text=/Báo cáo thị trường BĐS cấp Tỉnh.*Hải Phòng/i').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-013', { reportCalls });
+      expect(reportCalls.length).toBeGreaterThan(0);
+      expect(reportCalls.every(c => c.status === 200)).toBe(true);
+    });
+
+    test('UI-LR-014 [AI-F-012]: Xử lý an toàn khi API /news/report-by-location trả lỗi 500 (Popup vẫn mở bình thường, không crash)', async ({ page }, testInfo) => {
+      await page.route('**/news/report-by-location*', async route => {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ status: 0, message: 'Internal Server Error' }),
+        });
+      });
+
+      const modal = await openOverviewAtCoords(page, DEV_REPORT_LOCATIONS.haiPhong.coords);
+      // Popup vẫn hiển thị ổn định các khối khác (Tiện ích và dịch vụ) mà không trắng trang
+      await expect(modal.locator('text=/Tiện ích và dịch vụ/i').first()).toBeVisible({ timeout: 10000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LR-014', {
+        gracefulFallbackOn500: true,
       });
     });
   });

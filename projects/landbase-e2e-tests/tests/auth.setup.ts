@@ -35,7 +35,7 @@ setup('authenticate user once and save storage state', async ({ page }) => {
   await page.waitForTimeout(1000);
 
   // 2. Chờ Modal Popup Đăng nhập
-  const dialogModal = page.locator('div[role="dialog"]').first();
+  const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
   await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
   const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();
@@ -62,6 +62,14 @@ setup('authenticate user once and save storage state', async ({ page }) => {
   await page.waitForTimeout(3000);
   await skipOnboardingTour(page);
   await dialogModal.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+
+  // Kiểm tra bắt buộc đã có session cookie trước khi lưu (tránh lưu nhầm phiên Guest khi sai mật khẩu)
+  const cookies = await page.context().cookies();
+  const hasSessionCookie = cookies.some((c) => /session-token/i.test(c.name));
+  expect(
+    hasSessionCookie,
+    `Đăng nhập thất bại trên ${envLabel} với tài khoản ${username} (không nhận được session-token cookie). Hãy kiểm tra lại mật khẩu tài khoản test.`
+  ).toBe(true);
 
   // 3. Lưu toàn bộ Cookies, LocalStorage và Session Tokens vào file
   await page.context().storageState({ path: authFile });

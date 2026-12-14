@@ -31,7 +31,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
     await expect(dialogModal.locator('text=/Tính lãi vay/i').first()).toBeVisible();
 
@@ -64,7 +64,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const allInputs = await dialogModal.locator('input:not([type="radio"]):not([type="checkbox"])').all();
@@ -100,7 +100,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     // Xóa sạch tất cả các trường nhập liệu
@@ -130,7 +130,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     const allInputs = await dialogModal.locator('input:not([type="radio"]):not([type="checkbox"])').all();
     if (allInputs[0]) await allInputs[0].fill('2000000000');
     if (allInputs[1]) await allInputs[1].fill('7.5');
@@ -165,7 +165,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(savingsToolBtn).toBeVisible({ timeout: 10000 });
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const inputs = await dialogModal.locator('input').all();
@@ -191,7 +191,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const inputs = await dialogModal.locator('input').all();
@@ -221,7 +221,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const input = dialogModal.locator('input').first();
@@ -244,7 +244,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     const inputs = await dialogModal.locator('input').all();
 
     // Nhập số tiền gốc = 0
@@ -286,7 +286,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await buildToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 15000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -329,7 +329,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -368,7 +368,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Chỉ nhập diện tích sàn, KHÔNG chọn số tầng
@@ -393,7 +393,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -577,7 +577,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await valuationCard.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -631,7 +631,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -662,7 +662,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -694,7 +694,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -724,7 +724,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -746,7 +746,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await submitBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const methodDialog = page.locator('div[role="dialog"]').filter({ hasText: /Chọn phương pháp định giá/i }).first();
+    const methodDialog = page.locator('div[role="dialog"]:not(#driver-popover-content)').filter({ hasText: /Chọn phương pháp định giá/i }).first();
     await expect(methodDialog).toBeVisible({ timeout: 8000 });
 
     // Toggle một phương pháp bên trong methodDialog (ví dụ: Chi phí)
@@ -786,7 +786,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     }
 
     await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
     await expect(dialogModal.locator('text=/Xem phong thuỷ/i').first()).toBeVisible();
 
@@ -855,7 +855,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const geomancyCard = page.locator('text=Xem phong thuỷ').first();
     await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // 1. Nhập ngày sinh
@@ -921,7 +921,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const geomancyCard = page.locator('text=Xem phong thuỷ').first();
     await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Chọn ngày sinh
@@ -975,7 +975,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const geomancyCard = page.locator('text=Xem phong thuỷ').first();
     await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Khi vừa mở modal, chưa nhập ngày sinh và chưa chọn hướng
@@ -1012,7 +1012,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const geomancyCard = page.locator('text=Xem phong thuỷ').first();
     await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Lần 1: Xem cho Nam sinh
@@ -1078,7 +1078,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     }
 
     await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
     await expect(dialogModal.locator('text=/Thước lỗ ban/i').first()).toBeVisible();
 
@@ -1110,7 +1110,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const rulerCard = page.locator('text=Thước lỗ ban').first();
     await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Xác thực sự tồn tại của cả 3 loại thước Lỗ Ban truyền thống
@@ -1135,7 +1135,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const rulerCard = page.locator('text=Thước lỗ ban').first();
     await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();
@@ -1160,7 +1160,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const rulerCard = page.locator('text=Thước lỗ ban').first();
     await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();
@@ -1192,7 +1192,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const rulerCard = page.locator('text=Thước lỗ ban').first();
     await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();

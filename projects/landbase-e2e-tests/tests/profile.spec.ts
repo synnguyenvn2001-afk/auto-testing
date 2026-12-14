@@ -4,7 +4,14 @@ import path from 'node:path';
 import { AUTH_STATE_PATH, FIXTURES_DIR } from './paths';
 
 test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () => {
-  const PROFILE_URL = (process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn') + '/tong-quan-tai-khoan';
+  const BASE_URL_VAL = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
+  const PROFILE_URL = BASE_URL_VAL + '/tong-quan-tai-khoan';
+  const IS_NON_PROD = ['dev', 'ppe', 'dr'].includes(process.env.TEST_ENV || '')
+    || BASE_URL_VAL.includes('dev')
+    || BASE_URL_VAL.includes('laand.vn')
+    || BASE_URL_VAL.includes('dr.landbase.vn');
+  const CURRENT_PASSWORD = process.env.TEST_PASSWORD || (IS_NON_PROD ? 'Enao@123' : 'Enao@1234');
+  const TEMP_PASSWORD = CURRENT_PASSWORD === 'Enao@123' ? 'Enao@1234' : 'Enao@123';
   let apiChecker: ReturnType<typeof setupStrictApiCheck>;
 
   // Đảm bảo các test case chạy tuần tự: Case đầu tiên Đăng nhập & Lưu Token, các case sau dùng Token để vào trực tiếp
@@ -113,8 +120,10 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       const phoneInput = page.locator('input[placeholder*="điện thoại"i], input[name="phone"], input[name="phoneNumber"]').first();
       await expect(phoneInput).toBeVisible({ timeout: 10000 });
 
-      // Fill invalid phone number containing text/symbols
+      // Chờ hồ sơ nạp xong để không bị ghi đè khi fill dữ liệu test
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await phoneInput.fill('0987abc@#$%');
+      await phoneInput.blur();
       await page.waitForTimeout(500);
 
       const saveBtn = page.locator('button:has-text("Lưu thay đổi"), button:has-text("Cập nhật")').first();
@@ -134,8 +143,10 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       const phoneInput = page.locator('input[placeholder*="điện thoại"i], input[name="phone"], input[name="phoneNumber"]').first();
       await expect(phoneInput).toBeVisible({ timeout: 10000 });
 
-      // Fill short phone number (5 digits)
+      // Chờ hồ sơ nạp xong để không bị ghi đè khi fill dữ liệu test
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
       await phoneInput.fill('09876');
+      await phoneInput.blur();
       await page.waitForTimeout(500);
 
       const saveBtn = page.locator('button:has-text("Lưu thay đổi"), button:has-text("Cập nhật")').first();
@@ -155,10 +166,11 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       const phoneInput = page.locator('input[placeholder*="điện thoại"i], input[name="phone"], input[name="phoneNumber"]').first();
       await expect(phoneInput).toBeVisible({ timeout: 10000 });
 
-      // Nhập số điện thoại 10 chữ số hợp lệ khác để kích hoạt dirty form
-      const currentVal = await phoneInput.inputValue();
-      const newPhone = currentVal === '0987654321' ? '0912345678' : '0987654321';
+      // Chờ dữ liệu hồ sơ nạp xong rồi nhập số điện thoại 10 chữ số hợp lệ mới để kích hoạt dirty form
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      const newPhone = `09${String(Date.now()).slice(-8)}`;
       await phoneInput.fill(newPhone);
+      await phoneInput.blur();
 
       const saveBtn = page.locator('button:has-text("Lưu thay đổi"), button:has-text("Cập nhật")').first();
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
@@ -311,7 +323,7 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
 
     test('PROFILE_006: Kiểm tra validation cảnh báo khi nhập mật khẩu mới và nhập lại mật khẩu mới KHÔNG KHỚP NHAU', async ({ page }) => {
       const passwordInputs = await ensurePasswordTabActive(page);
-      await passwordInputs.nth(0).fill('Enao@1234'); // Mật khẩu hiện tại
+      await passwordInputs.nth(0).fill(CURRENT_PASSWORD); // Mật khẩu hiện tại
       await passwordInputs.nth(1).fill('Enao@12345'); // Mật khẩu mới
       await passwordInputs.nth(2).fill('Enao@9999'); // Nhập lại mật khẩu mới KHÁC NHAU
 
@@ -337,7 +349,7 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
      * ------------------------------------------------------------------------- */
     test('PROFILE_PASS_VAL_001: Validate Mật khẩu mới quá ngắn (Nhập dưới độ dài tối thiểu)', async ({ page }) => {
       const passwordInputs = await ensurePasswordTabActive(page);
-      await passwordInputs.nth(0).fill('Enao@1234');
+      await passwordInputs.nth(0).fill(CURRENT_PASSWORD);
       await passwordInputs.nth(1).fill('En1'); // Too short password
       await passwordInputs.nth(2).fill('En1');
 
@@ -353,7 +365,7 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
 
     test('PROFILE_PASS_VAL_002: Validate Mật khẩu mới thiếu ký tự đặc biệt / chữ hoa (Định dạng yếu)', async ({ page }) => {
       const passwordInputs = await ensurePasswordTabActive(page);
-      await passwordInputs.nth(0).fill('Enao@1234');
+      await passwordInputs.nth(0).fill(CURRENT_PASSWORD);
       await passwordInputs.nth(1).fill('enaopassword123'); // Missing special character / uppercase
       await passwordInputs.nth(2).fill('enaopassword123');
 
@@ -369,9 +381,9 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
 
     test('PROFILE_PASS_VAL_003: Validate Mật khẩu mới trùng hệt với Mật khẩu hiện tại', async ({ page }) => {
       const passwordInputs = await ensurePasswordTabActive(page);
-      await passwordInputs.nth(0).fill('Enao@1234');
-      await passwordInputs.nth(1).fill('Enao@1234'); // Same as old password
-      await passwordInputs.nth(2).fill('Enao@1234');
+      await passwordInputs.nth(0).fill(CURRENT_PASSWORD);
+      await passwordInputs.nth(1).fill(CURRENT_PASSWORD); // Same as old password
+      await passwordInputs.nth(2).fill(CURRENT_PASSWORD);
 
       const saveBtn = page.locator('button:has-text("Đổi mật khẩu")').last().or(page.locator('button:has-text("Lưu thay đổi")').first());
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
@@ -383,46 +395,44 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       await expect(errorMsg).toBeVisible({ timeout: 5000 });
     });
 
-    test('PROFILE_007: Thực hiện Đổi mật khẩu từ Enao@1234 sang Enao@123 và Đổi lại về Enao@1234 (Kiểm tra API response 200 OK)', async ({ page }) => {
+    test('PROFILE_007: Thực hiện Đổi mật khẩu theo môi trường và Đổi lại về mật khẩu gốc (Kiểm tra API response 200 OK)', async ({ page }) => {
       const passwordInputs = await ensurePasswordTabActive(page);
-
-      // Step 1: Change Enao@1234 -> Enao@123
-      await passwordInputs.nth(0).fill('Enao@1234');
-      await passwordInputs.nth(1).fill('Enao@123');
-      await passwordInputs.nth(2).fill('Enao@123');
-
       const saveBtn = page.locator('button:has-text("Đổi mật khẩu")').last().or(page.locator('button:has-text("Lưu thay đổi")').first());
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
 
-      // Listen for password change API response (POST/PUT HTTP 200 OK)
+      // Step 1: Đổi CURRENT_PASSWORD -> TEMP_PASSWORD
+      await passwordInputs.nth(0).fill(CURRENT_PASSWORD);
+      await passwordInputs.nth(1).fill(TEMP_PASSWORD);
+      await passwordInputs.nth(2).fill(TEMP_PASSWORD);
+
       const apiResponsePromise1 = page.waitForResponse(
-        (res) => (res.url().includes('password') || res.url().includes('user') || res.url().includes('auth') || res.request().method() === 'POST' || res.request().method() === 'PUT') && res.status() < 400,
-        { timeout: 10000 }
-      ).catch(() => null);
+        (res) => res.url().toLowerCase().includes('password') && ['POST', 'PUT'].includes(res.request().method()),
+        { timeout: 15000 }
+      );
 
       await saveBtn.click({ force: true });
       const response1 = await apiResponsePromise1;
-      if (response1) {
-        expect(response1.status()).toBeLessThan(400);
-      }
+      expect(response1.status()).toBe(200);
+      const body1 = await response1.json().catch(() => ({}));
+      expect(body1.status ?? 1).toBe(1);
       await page.waitForTimeout(1500);
 
-      // Step 2: Immediately Revert Enao@123 -> Enao@1234
+      // Step 2: Luôn đổi ngược lại TEMP_PASSWORD -> CURRENT_PASSWORD để không làm lệch tài khoản test
       const passwordInputs2 = await ensurePasswordTabActive(page);
-      await passwordInputs2.nth(0).fill('Enao@123');
-      await passwordInputs2.nth(1).fill('Enao@1234');
-      await passwordInputs2.nth(2).fill('Enao@1234');
+      await passwordInputs2.nth(0).fill(TEMP_PASSWORD);
+      await passwordInputs2.nth(1).fill(CURRENT_PASSWORD);
+      await passwordInputs2.nth(2).fill(CURRENT_PASSWORD);
 
       const apiResponsePromise2 = page.waitForResponse(
-        (res) => (res.url().includes('password') || res.url().includes('user') || res.url().includes('auth') || res.request().method() === 'POST' || res.request().method() === 'PUT') && res.status() < 400,
-        { timeout: 10000 }
-      ).catch(() => null);
+        (res) => res.url().toLowerCase().includes('password') && ['POST', 'PUT'].includes(res.request().method()),
+        { timeout: 15000 }
+      );
 
       await saveBtn.click({ force: true });
       const response2 = await apiResponsePromise2;
-      if (response2) {
-        expect(response2.status()).toBeLessThan(400);
-      }
+      expect(response2.status()).toBe(200);
+      const body2 = await response2.json().catch(() => ({}));
+      expect(body2.status ?? 1).toBe(1);
       await page.waitForTimeout(1500);
     });
   });

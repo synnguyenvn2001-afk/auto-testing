@@ -219,8 +219,9 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
       await searchInput.fill('cà phê');
       await page.waitForTimeout(1500);
 
-      // Tìm mục gợi ý xuất hiện trong danh sách "Gợi ý"
-      const suggestionItem = page.locator('div, li, button, span').filter({ hasText: /Cà Phê|nhà ở|Xã|Huyện|Tỉnh|Thành phố|Gợi ý/i }).first();
+      // Tìm mục gợi ý xuất hiện trong danh sách "Gợi ý" bên trong #tour-map-search (không bắt nhầm div bọc toàn trang)
+      const searchBox = page.locator('#tour-map-search');
+      const suggestionItem = searchBox.locator('button, li, span').filter({ hasText: /Cà Phê|Quán Cà Phê|nhà ở|Phường|Xã|Thành phố/i }).first();
       if (await suggestionItem.isVisible({ timeout: 5000 }).catch(() => false)) {
         await suggestionItem.click({ force: true });
         await page.waitForTimeout(1500);
@@ -316,48 +317,39 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
     });
 
     test('Kiểm tra logic cascading dropdown khi chọn Tỉnh/Thành phố', async ({ page }) => {
-      // Switch to 'Tờ/thửa' tab
-      const tabToToThua = page.locator('button[role="tab"], button').filter({ hasText: /^Tờ\/thửa$|Số tờ/i }).first();
-      if (await tabToToThua.isVisible().catch(() => false)) {
-        await tabToToThua.click({ force: true });
-        await page.waitForTimeout(500);
-      }
+      // Đảm bảo đang ở tab "Địa chỉ/Tọa độ" có cặp dropdown Tỉnh/thành phố -> Phường/xã
+      const addressTab = page.locator('button[role="tab"]:has-text("Địa chỉ/Tọa độ"), button:has-text("Địa chỉ/Tọa độ")').first();
+      await expect(addressTab).toBeVisible({ timeout: 10000 });
+      await addressTab.click({ force: true });
+      await page.waitForTimeout(500);
 
-      const provinceDropdown = page.locator('button[aria-label="Tỉnh/Thành phố"], button:has-text("Tỉnh/Thành phố")').first();
-      if (await provinceDropdown.isVisible().catch(() => false)) {
-        await provinceDropdown.click({ force: true });
-        await page.waitForTimeout(500);
+      const provinceSpan = page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first();
+      await expect(provinceSpan).toBeVisible({ timeout: 10000 });
+      await provinceSpan.click({ force: true });
 
-        // Fill search inside popover if search input exists
-        const searchInput = page.locator('[data-slot="popover-content"] input, input[placeholder*="Tìm"]').first();
-        if (await searchInput.isVisible().catch(() => false)) {
-          await searchInput.fill('Hà Nội');
-          await page.waitForTimeout(500);
-        }
+      const searchInput = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
+      await expect(searchInput).toBeVisible({ timeout: 10000 });
+      await searchInput.fill('Hà Nội');
+      await page.waitForTimeout(500);
 
-        const hanoiOption = page.locator('[data-slot="popover-content"] [role="option"], [data-slot="popover-content"] button, [data-slot="popover-content"] div, [data-slot="popover-content"] li').filter({ hasText: /Hà Nội/i }).first();
-        if (await hanoiOption.isVisible().catch(() => false)) {
-          await hanoiOption.click({ force: true });
-          await page.waitForTimeout(1000);
-        }
-      }
+      const hanoiOption = page.locator('[role="option"], label, li').filter({ hasText: /Thành phố Hà Nội/i }).first();
+      await expect(hanoiOption).toBeVisible({ timeout: 8000 });
+      await hanoiOption.click({ force: true });
+      await page.waitForTimeout(1000);
 
-      const districtDropdown = page.locator('button[aria-label="Quận/Huyện"], button:has-text("Quận/Huyện")').first();
-      if (await districtDropdown.isVisible().catch(() => false)) {
-        const isEnabled = await districtDropdown.isEnabled().catch(() => false);
-        if (isEnabled) {
-          await expect(districtDropdown).toBeEnabled();
-        }
-      }
-      await expect(page.locator('body')).toBeVisible();
+      // Xác nhận ô Tỉnh/TP đã hiển thị Thành phố Hà Nội và ô Phường/xã mở được danh sách
+      await expect(page.locator('span').filter({ hasText: /Thành phố Hà Nội/i }).first()).toBeVisible({ timeout: 8000 });
+      const wardSpan = page.locator('span').filter({ hasText: /^Phường\/xã$/i }).first();
+      await expect(wardSpan).toBeVisible({ timeout: 8000 });
+      await wardSpan.click({ force: true });
+      await expect(page.locator('input[placeholder*="Tìm phường"i]').first()).toBeVisible({ timeout: 8000 });
     });
 
     test('Kiểm tra reset giá trị khi thay đổi Tỉnh/Thành phố', async ({ page }) => {
-      const provinceDropdown = page.locator('button[aria-label="Tỉnh/Thành phố"]');
-      if (await provinceDropdown.isVisible()) {
-        await provinceDropdown.click();
-        await page.waitForTimeout(500);
-      }
+      const provinceSpan = page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first();
+      await expect(provinceSpan).toBeVisible({ timeout: 10000 });
+      await provinceSpan.click({ force: true });
+      await expect(page.locator('input[placeholder*="Tìm tỉnh"i]').first()).toBeVisible({ timeout: 8000 });
       await expect(page.locator('#tour-map-search')).toBeVisible();
     });
 
@@ -391,61 +383,44 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
       await addressTab.click({ force: true });
       await page.waitForTimeout(500);
 
-      // 2. Kiểm tra ô Tỉnh/thành phố và Phường/xã hiển thị
-      const provinceDropdown = page.locator('button, div, span').filter({ hasText: /Tỉnh\/thành phố|Hà Nội|Tỉnh/i }).first();
-      await expect(provinceDropdown).toBeVisible({ timeout: 10000 });
+      // 2. Xác định chính xác ô Tỉnh/thành phố và Phường/xã (không dùng div chung vì dễ bắt nhầm container toàn trang)
+      const provinceSpan = page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first();
+      await expect(provinceSpan).toBeVisible({ timeout: 10000 });
 
-      const wardDropdown = page.locator('button, div, span').filter({ hasText: /Phường\/xã|Phường|Xã/i }).first();
-      await expect(wardDropdown).toBeVisible({ timeout: 10000 });
+      const wardSpan = page.locator('span').filter({ hasText: /^Phường\/xã$/i }).first();
+      await expect(wardSpan).toBeVisible({ timeout: 10000 });
 
-      // 3. Quy tắc bắt buộc: Người dùng phải click mở list để chọn Tỉnh/Thành phố trước
-      await provinceDropdown.click({ force: true });
-      await page.waitForTimeout(800);
+      // 3. Bấm mở dropdown Tỉnh/thành phố -> tìm và chọn "Thành phố Hà Nội"
+      await provinceSpan.click({ force: true });
+      const searchProvinceInput = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
+      await expect(searchProvinceInput).toBeVisible({ timeout: 10000 });
+      await searchProvinceInput.fill('Hà Nội');
+      await page.waitForTimeout(500);
 
-      // Tìm và nhập từ khóa vào ô "Tìm tỉnh/thành phố..." trong popover
-      const searchProvinceInput = page.locator('[data-slot="popover-content"] input, input[placeholder*="tỉnh/thành phố"i], input[placeholder*="tỉnh"i]').first();
-      if (await searchProvinceInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await searchProvinceInput.fill('Cao Bằng');
-        await page.waitForTimeout(500);
-      }
+      const provinceOption = page.locator('label, li').filter({ hasText: /^Thành phố Hà Nội$/i }).first()
+        .or(page.locator('label, li').filter({ hasText: /Thành phố Hà Nội/i }).first());
+      await expect(provinceOption).toBeVisible({ timeout: 8000 });
+      await provinceOption.click({ force: true });
+      await page.waitForTimeout(1000);
 
-      // Chọn option từ danh sách popover (dùng locator chính xác tránh bắt nhầm div container)
-      const provinceOption = page.locator('[role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] li').filter({ hasText: /Cao Bằng|Hà Nội|Tỉnh|Thành phố/i }).first();
-      if (await provinceOption.isVisible({ timeout: 5000 }).catch(() => false)) {
-        await provinceOption.click({ force: true });
-        await page.waitForTimeout(1500);
-      } else {
-        const firstOpt = page.locator('[role="option"], [data-slot="popover-content"] label').first();
-        if (await firstOpt.isVisible().catch(() => false)) {
-          await firstOpt.click({ force: true });
-          await page.waitForTimeout(1500);
-        }
-      }
+      // Xác nhận ô Tỉnh/TP đã thực sự hiển thị "Thành phố Hà Nội"
+      await expect(page.locator('span').filter({ hasText: /Thành phố Hà Nội/i }).first()).toBeVisible({ timeout: 8000 });
 
-      // 4. Sau khi chọn Tỉnh thành công -> Bấm chọn Phường/Xã trong danh sách
-      if (await wardDropdown.isVisible().catch(() => false)) {
-        await wardDropdown.click({ force: true });
-        await page.waitForTimeout(800);
+      // 4. Sau khi chọn Tỉnh thành công -> Bấm mở dropdown Phường/Xã -> chọn "Phường Hoàn Kiếm"
+      await wardSpan.click({ force: true });
+      const searchWardInput = page.locator('input[placeholder*="Tìm phường"i]').first();
+      await expect(searchWardInput).toBeVisible({ timeout: 10000 });
+      await searchWardInput.fill('Hoàn Kiếm');
+      await page.waitForTimeout(500);
 
-        const searchWardInput = page.locator('[data-slot="popover-content"] input, input[placeholder*="phường/xã"i], input[placeholder*="phường"i]').first();
-        if (await searchWardInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-          await searchWardInput.fill('Đống Đa');
-          await page.waitForTimeout(500);
-        }
+      const wardOption = page.locator('label, li').filter({ hasText: /Hoàn Kiếm/i }).first();
+      await expect(wardOption).toBeVisible({ timeout: 8000 });
+      await wardOption.click({ force: true });
+      await page.waitForTimeout(1500);
 
-        const wardOption = page.locator('[role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] li').filter({ hasText: /Đống Đa|Bạch Đằng|Phường|Xã/i }).first();
-        if (await wardOption.isVisible({ timeout: 5000 }).catch(() => false)) {
-          await wardOption.click({ force: true });
-          await page.waitForTimeout(1500);
-        }
-      }
-
-      // 5. Xác nhận bản đồ di chuyển trung tâm và hiển thị vị trí marker / thông tin vị trí đã chọn
-      const mapMarkerOrDetail = page.locator('button:has-text("Map marker"), button:has(img[alt*="vị trí"i])').or(
-        page.locator('h1, h2, h3, h4, div, p').filter({ hasText: /Vị trí|Tọa độ|Phường|Thành phố|Tỉnh/i })
-      ).first();
-      await expect(mapMarkerOrDetail).toBeVisible({ timeout: 10000 });
-      await expect(page.locator('body')).toBeVisible();
+      // 5. Xác nhận ô Phường/xã đã được chọn và URL/bản đồ hiển thị đúng địa giới đã chọn
+      await expect(page.locator('span').filter({ hasText: /Hoàn Kiếm/i }).first()).toBeVisible({ timeout: 8000 });
+      await expect(page).toHaveURL(/\/ban-do/);
     }
 
     test('MAP_SEARCH_001_GUEST: Người dùng Guest chọn Tỉnh/TP -> Phường/Xã, tự động chuyển tâm bản đồ', async ({ page }) => {
@@ -1226,72 +1201,43 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
       await expect(page.locator('body')).toBeVisible();
     });
 
-    test('MAP_GPS_001: Fake GPS vị trí Hà Nội (21.019495, 105.825869) -> Bấm nút vị trí hiện tại di chuyển bản đồ đến đúng vị trí fake', async ({ page }) => {
-      // Set Fake Geolocation for Hanoi
+    async function verifyFakeGpsLocation(
+      page: import('@playwright/test').Page,
+      latitude: number,
+      longitude: number,
+      expectedUrlPattern: RegExp,
+      expectedCityPattern: RegExp
+    ) {
       const context = page.context();
       await context.grantPermissions(['geolocation']);
-      await context.setGeolocation({ latitude: 21.019495, longitude: 105.825869 });
+      await context.setGeolocation({ latitude, longitude });
 
-      // Locate GPS current location button in right toolbar
-      const gpsBtn = page.locator('button:has(svg), button:has(i.fa-location-crosshairs), button:has(i.fa-compass), button[title*="vị trí"i]').filter({
-        has: page.locator('svg, i')
-      }).first();
+      // Tải lại /ban-do SAU khi đã cấp quyền & set Fake GPS để trang nhận đúng vị trí giả lập
+      const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
+      await page.goto(`${baseUrl}/ban-do`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await skipOnboardingTour(page);
 
-      if (await gpsBtn.isVisible().catch(() => false)) {
-        await gpsBtn.click({ force: true });
-        await page.waitForTimeout(2000);
+      const gpsBtn = page.getByRole('button', { name: /Về vị trí của tôi/i }).first();
+      await expect(gpsBtn).toBeVisible({ timeout: 10000 });
+      await gpsBtn.click({ force: true });
 
-        // Verify map center or panel updates to Hanoi coordinate (21.019495, 105.825869)
-        const coordText = page.locator('text=/21.019|105.825/i').first();
-        if (await coordText.isVisible().catch(() => false)) {
-          await expect(coordText).toBeVisible();
-        }
-      }
-      await expect(page.locator('body')).toBeVisible();
+      // Chờ URL chuyển đúng tọa độ fake VÀ card thông tin bên trái hiển thị đúng tên tỉnh/thành phố + bản đồ vẽ tile xong
+      await expect(page).toHaveURL(expectedUrlPattern, { timeout: 12000 });
+      await expect(page.locator('#tour-map-search')).toContainText(expectedCityPattern, { timeout: 15000 });
+      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+    }
+
+    test('MAP_GPS_001: Fake GPS vị trí Hà Nội (21.019495, 105.825869) -> Bấm nút vị trí hiện tại di chuyển bản đồ đến đúng vị trí fake', async ({ page }) => {
+      await verifyFakeGpsLocation(page, 21.019495, 105.825869, /@21\.019|@21\.02/, /Hà Nội/i);
     });
 
     test('MAP_GPS_002: Fake GPS vị trí Hồ Chí Minh (10.776889, 106.700806) -> Bấm nút vị trí hiện tại di chuyển bản đồ đến đúng vị trí fake', async ({ page }) => {
-      // Set Fake Geolocation for Ho Chi Minh City
-      const context = page.context();
-      await context.grantPermissions(['geolocation']);
-      await context.setGeolocation({ latitude: 10.776889, longitude: 106.700806 });
-
-      const gpsBtn = page.locator('button:has(svg), button:has(i.fa-location-crosshairs), button:has(i.fa-compass), button[title*="vị trí"i]').filter({
-        has: page.locator('svg, i')
-      }).first();
-
-      if (await gpsBtn.isVisible().catch(() => false)) {
-        await gpsBtn.click({ force: true });
-        await page.waitForTimeout(2000);
-
-        const coordText = page.locator('text=/10.776|106.700/i').first();
-        if (await coordText.isVisible().catch(() => false)) {
-          await expect(coordText).toBeVisible();
-        }
-      }
-      await expect(page.locator('body')).toBeVisible();
+      await verifyFakeGpsLocation(page, 10.776889, 106.700806, /@10\.776|@10\.77/, /Hồ Chí Minh/i);
     });
 
     test('MAP_GPS_003: Fake GPS vị trí Đà Nẵng (16.047079, 108.206230) -> Bấm nút vị trí hiện tại di chuyển bản đồ đến đúng vị trí fake', async ({ page }) => {
-      // Set Fake Geolocation for Da Nang
-      const context = page.context();
-      await context.grantPermissions(['geolocation']);
-      await context.setGeolocation({ latitude: 16.047079, longitude: 108.206230 });
-
-      const gpsBtn = page.locator('button:has(svg), button:has(i.fa-location-crosshairs), button:has(i.fa-compass), button[title*="vị trí"i]').filter({
-        has: page.locator('svg, i')
-      }).first();
-
-      if (await gpsBtn.isVisible().catch(() => false)) {
-        await gpsBtn.click({ force: true });
-        await page.waitForTimeout(2000);
-
-        const coordText = page.locator('text=/16.047|108.206/i').first();
-        if (await coordText.isVisible().catch(() => false)) {
-          await expect(coordText).toBeVisible();
-        }
-      }
-      await expect(page.locator('body')).toBeVisible();
+      await verifyFakeGpsLocation(page, 16.047079, 108.206230, /@16\.047|@16\.04/, /Đà Nẵng/i);
     });
   });
 });

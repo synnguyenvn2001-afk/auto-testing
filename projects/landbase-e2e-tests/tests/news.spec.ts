@@ -171,7 +171,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('span:text-matches("Chọn danh mục", "i"), div[data-slot="popover-anchor"]:has-text("danh mục"), button[role="combobox"], [class*="select"]').filter({ visible: true }).first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -188,6 +188,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await expect(activeChip).toBeVisible();
       }
 
+      await expect(page).toHaveURL(/tin-tuc-thi-truong/);
       await expect(page.locator('body')).toBeVisible();
     });
 
@@ -197,7 +198,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 1. Tìm nút Toggle chuyển đổi chế độ tìm kiếm (bôi đỏ bên cạnh mục Chọn danh mục: nth(4))
-      const toggleSwitch = page.getByRole('button').nth(4).or(page.getByRole('switch').first());
+      const toggleSwitch = page.locator('main [role="switch"]').first();
       if (await toggleSwitch.isVisible({ timeout: 5000 }).catch(() => false)) {
         await page.waitForTimeout(800);
         await toggleSwitch.click({ force: true }).catch(() => { });
@@ -205,13 +206,14 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 2. Bấm nút Tìm kiếm (Nút kính lúp màu tím trên thanh tìm kiếm)
-      const searchBtn = page.getByRole('button').nth(3).or(page.locator('button:has(svg)').nth(3));
+      const searchBtn = page.locator('main button.rounded-full, main button:has(i.fa-magnifying-glass)').first();
       if (await searchBtn.isVisible().catch(() => false)) {
         await searchBtn.click({ force: true }).catch(() => { });
         await page.waitForTimeout(1500);
       }
 
-      // 3. Khẳng định giao diện hiển thị kết quả tìm kiếm thành công
+      // 3. Khẳng định giao diện hiển thị kết quả tìm kiếm thành công và vẫn ở trang Tin tức
+      await expect(page).toHaveURL(/tin-tuc-thi-truong/);
       await expect(page.locator('body')).toBeVisible();
     });
 
@@ -227,7 +229,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 2. Chọn danh mục "Vĩ mô"
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -246,7 +248,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 4. Bật Toggle chế độ tìm kiếm (nếu đang TẮT) trước khi bấm nút Tìm kiếm
-      const toggleSwitch = page.getByRole('button').nth(4).or(page.getByRole('switch').first());
+      const toggleSwitch = page.locator('main [role="switch"]').first();
       if (await toggleSwitch.isVisible({ timeout: 5000 }).catch(() => false)) {
         await page.waitForTimeout(800);
         await toggleSwitch.click({ force: true }).catch(() => { });
@@ -254,7 +256,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 5. Bấm nút Tìm kiếm (Kính lúp màu tím trên thanh tìm kiếm) / Enter
-      const searchBtn = page.getByRole('button').nth(3).or(page.locator('button:has(svg)').nth(3));
+      const searchBtn = page.locator('main button.rounded-full, main button:has(i.fa-magnifying-glass)').first();
       if (await searchBtn.isVisible().catch(() => false)) {
         await searchBtn.click({ force: true }).catch(() => { });
       } else {
@@ -285,7 +287,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
 
       // Nếu chưa có bộ lọc nào được lưu trong tài khoản, tự động tạo mới bộ lọc "tin vi mo"
       if (!(await savedFilterChip.isVisible({ timeout: 3000 }).catch(() => false))) {
-        const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+        const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
         if (await categorySelect.isVisible().catch(() => false)) {
           await categorySelect.click({ force: true });
           await page.waitForTimeout(400);
@@ -397,7 +399,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 1. Mở menu dropdown "Chọn danh mục tìm kiếm"
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         // Listen for Category Search API Response status code
         const apiResponsePromise = page.waitForResponse(
@@ -436,7 +438,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
 
       // Select category
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);
@@ -471,7 +473,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         // 1. Chọn thẻ danh mục 1: Nghị quyết
         await categorySelect.click({ force: true });
@@ -518,7 +520,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // Select multiple categories: Nghị quyết and Vĩ mô
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -539,7 +541,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // Ensure Toggle switch for match-mode is TURNED ON (Relative / OR logic)
-      const toggleSwitch = page.getByRole('button').nth(4).or(page.getByRole('switch').first());
+      const toggleSwitch = page.locator('main [role="switch"]').first();
       if (await toggleSwitch.isVisible().catch(() => false)) {
         await page.waitForTimeout(800);
         await toggleSwitch.click({ force: true }).catch(() => { });
@@ -561,7 +563,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
 
       // Open "Chọn danh mục tìm kiếm" dropdown
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);
@@ -591,7 +593,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -632,7 +634,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 1. Mở dropdown "Chọn danh mục tìm kiếm"
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -664,6 +666,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await expect(cardsOrNotice).toBeVisible();
       }
 
+      await expect(page).toHaveURL(/tin-tuc-thi-truong/);
       await expect(page.locator('body')).toBeVisible();
     });
   });
@@ -1067,7 +1070,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
 
     test('NEWS_FILTER_006: Kiểm tra Popup "Lưu bộ lọc" khi chọn các thẻ danh mục (Hà Nội, Hồ Chí Minh, Đà Nẵng) & BẬT Toggle (Hiển thị danh sách thẻ & Badge "Tìm tương đối")', async ({ page }) => {
       // Select category filter
-      const categorySelect = page.locator('button[role="combobox"], [class*="select"], button:has-text("Danh mục"), [data-slot="popover-trigger"]').first();
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);
@@ -1080,7 +1083,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // Turn Toggle ON (Relative/OR mode - Nút gạt màu tím bên cạnh dropdown Danh mục)
-      const toggleSwitch = page.getByRole('button').nth(4).or(page.getByRole('switch').first());
+      const toggleSwitch = page.locator('main [role="switch"]').first();
       if (await toggleSwitch.isVisible({ timeout: 5000 }).catch(() => false)) {
         await page.waitForTimeout(800);
         await toggleSwitch.click({ force: true }).catch(() => { });

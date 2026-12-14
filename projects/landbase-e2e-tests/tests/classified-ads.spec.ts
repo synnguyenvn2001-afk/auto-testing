@@ -206,13 +206,13 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await skipOnboardingTour(page);
 
         // Find and click the sort dropdown button ("Sắp xếp: Mới nhất" etc.)
-        const sortTrigger = page.locator('button, [data-slot="popover-trigger"], div, span').filter({ hasText: /Sắp xếp/i }).first();
+        const sortTrigger = page.locator('button, [data-slot="popover-trigger"], span').filter({ hasText: /Sắp xếp/i }).first();
         if (await sortTrigger.isVisible().catch(() => false)) {
           await sortTrigger.click({ force: true });
           await page.waitForTimeout(500);
 
           // Select option from dropdown list
-          const optionItem = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: option.regex }).first();
+          const optionItem = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: option.regex }).first();
           if (await optionItem.isVisible({ timeout: 3000 }).catch(() => false)) {
             await optionItem.click({ force: true });
             await page.waitForTimeout(1500);
@@ -238,7 +238,7 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await catTrigger.click({ force: true });
         await page.waitForTimeout(500);
 
-        const banOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /Tất cả nhà bán|Nhà bán|Bán/i }).first();
+        const banOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Tất cả nhà bán|Nhà bán|Bán/i }).first();
         if (await banOption.isVisible().catch(() => false)) {
           await banOption.click({ force: true });
           await page.waitForTimeout(2000);
@@ -263,7 +263,7 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await catTrigger.click({ force: true });
         await page.waitForTimeout(500);
 
-        const choThueOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /Tất cả cho thuê|Cho thuê/i }).first();
+        const choThueOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Tất cả cho thuê|Cho thuê/i }).first();
         if (await choThueOption.isVisible().catch(() => false)) {
           await choThueOption.click({ force: true });
           await page.waitForTimeout(2000);
@@ -292,7 +292,7 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await catTrigger.click({ force: true });
         await page.waitForTimeout(500);
 
-        const subCatOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /Căn hộ chung cư|Đất|Nhà riêng|Nhà mặt phố/i }).first();
+        const subCatOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Căn hộ chung cư|Đất|Nhà riêng|Nhà mặt phố/i }).first();
         if (await subCatOption.isVisible().catch(() => false)) {
           await subCatOption.click({ force: true });
           await page.waitForTimeout(2000);
@@ -347,7 +347,7 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await page.waitForTimeout(500);
 
         // Click preset button e.g., "50 - 80 m²" or "Dưới 50 m²"
-        const presetBtn = page.locator('button, div, span').filter({ hasText: /50 - 80 m²|Dưới 50 m²|80 - 100 m²/i }).first();
+        const presetBtn = page.locator('button, label, span').filter({ hasText: /50 - 80 m²|Dưới 50 m²|80 - 100 m²/i }).first();
         if (await presetBtn.isVisible().catch(() => false)) {
           await presetBtn.click({ force: true }).catch(() => {});
         } else {
@@ -444,7 +444,7 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await page.waitForTimeout(500);
 
         const datOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /^Đất$/i }).or(
-          page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /Đất/i })
+          page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Đất/i })
         ).first();
         if (await datOption.isVisible().catch(() => false)) {
           await datOption.click({ force: true });
@@ -481,12 +481,12 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       }
 
       // 3. Select Sorting: "Giá thấp → cao"
-      const sortTrigger = page.locator('button, [data-slot="popover-trigger"], div, span').filter({ hasText: /Sắp xếp/i }).first();
+      const sortTrigger = page.locator('button, [data-slot="popover-trigger"], span').filter({ hasText: /Sắp xếp/i }).first();
       if (await sortTrigger.isVisible().catch(() => false)) {
         await sortTrigger.click({ force: true });
         await page.waitForTimeout(500);
 
-        const ascPriceOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /Giá thấp.*cao/i }).first();
+        const ascPriceOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Giá thấp.*cao/i }).first();
         if (await ascPriceOption.isVisible().catch(() => false)) {
           await ascPriceOption.click({ force: true });
           await page.waitForTimeout(2000);

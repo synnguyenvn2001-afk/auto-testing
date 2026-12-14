@@ -381,108 +381,153 @@ test.describe('Security Test Suite (Testcase Bảo mật & Giới hạn chức n
 
   /* =========================================================================
    * 7. Stress Testing & Multi-Page Concurrency Suite (Tất cả các màn hình & API Modules)
+   * - Mặc định: 500 requests/case trên DEV/PPE/DR (tự động giới hạn 50 req/case trên PROD để an toàn)
+   * - Có thể tùy chỉnh bằng biến môi trường: STRESS_LOAD=500 STRESS_CONCURRENCY=50
    * ========================================================================= */
   test.describe('7. Multi-Module Stress Testing & Rate Limiting Protection (Tất cả các màn hình)', () => {
-    // 1. Màn Tin tức thị trường (Market News)
-    test('SEC_STRESS_001_NEWS: Stress test màn Tin tức thị trường (Burst load 30 requests dồn dập tìm kiếm & lọc danh mục)', async ({ request }) => {
-      const promises = Array.from({ length: 30 }).map((_, i) =>
-        request.get(`${BASE_URL}/tin-tuc-thi-truong?keyword=quy_hoach_${i}&tag=vi-mo`).catch((err) => ({ error: err }))
-      );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(30);
+    const IS_PROD_ENV = process.env.TEST_ENV === 'prod'
+      || (BASE_URL.includes('landbase.vn') && !BASE_URL.includes('dr.landbase.vn') && !BASE_URL.includes('dev'));
+    const DEFAULT_STRESS_LOAD = IS_PROD_ENV ? 50 : 500;
+    const STRESS_LOAD = Math.max(10, Number(process.env.STRESS_LOAD || DEFAULT_STRESS_LOAD));
+    const STRESS_CONCURRENCY = Math.max(5, Math.min(STRESS_LOAD, Number(process.env.STRESS_CONCURRENCY || 50)));
 
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
+    async function runStressBurst(
+      request: import('@playwright/test').APIRequestContext,
+      testInfo: import('@playwright/test').TestInfo,
+      caseId: string,
+      totalRequests: number,
+      makeRequest: (index: number) => Promise<import('@playwright/test').APIResponse>
+    ) {
+      const startAll = Date.now();
+      const latencies: number[] = [];
+      const statusCounts: Record<string, number> = {};
+      let serverErrors5xx = 0;
+      let networkErrors = 0;
+
+      let cursor = 0;
+      const workerCount = Math.min(STRESS_CONCURRENCY, totalRequests);
+      const workers = Array.from({ length: workerCount }).map(async () => {
+        while (true) {
+          const i = cursor++;
+          if (i >= totalRequests) break;
+          const t0 = Date.now();
+          try {
+            const res = await makeRequest(i);
+            const code = res.status();
+            latencies.push(Date.now() - t0);
+            statusCounts[String(code)] = (statusCounts[String(code)] || 0) + 1;
+            if (code >= 500 && code < 600) serverErrors5xx += 1;
+          } catch {
+            latencies.push(Date.now() - t0);
+            networkErrors += 1;
+            statusCounts['ERR'] = (statusCounts['ERR'] || 0) + 1;
+          }
+        }
+      });
+
+      await Promise.all(workers);
+      const durationMs = Date.now() - startAll;
+      const sorted = [...latencies].sort((a, b) => a - b);
+      const avgMs = sorted.length ? Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length) : 0;
+      const p95Ms = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0;
+      const maxMs = sorted.length ? sorted[sorted.length - 1] : 0;
+      const rps = durationMs > 0 ? Number(((totalRequests * 1000) / durationMs).toFixed(1)) : 0;
+
+      const summary = {
+        caseId,
+        environment: IS_PROD_ENV ? 'PROD (safe cap)' : (process.env.TEST_ENV || 'dev').toUpperCase(),
+        totalRequests,
+        concurrency: workerCount,
+        durationMs,
+        rps,
+        avgMs,
+        p95Ms,
+        maxMs,
+        serverErrors5xx,
+        networkErrors,
+        statusCounts,
+      };
+
+      console.log(`📊 [${caseId}] ${totalRequests} reqs (concurrency=${workerCount}) in ${(durationMs / 1000).toFixed(1)}s | ${rps} req/s | avg=${avgMs}ms p95=${p95Ms}ms | 5xx=${serverErrors5xx} | statuses=${JSON.stringify(statusCounts)}`);
+      await testInfo.attach(`${caseId}_Stress_Report.json`, {
+        contentType: 'application/json',
+        body: JSON.stringify(summary, null, 2),
+      });
+
+      expect(latencies.length).toBe(totalRequests);
+      expect(serverErrors5xx, `Phát hiện ${serverErrors5xx} lỗi HTTP 5xx trong ${caseId}: ${JSON.stringify(statusCounts)}`).toBe(0);
+    }
+
+    // 1. Màn Tin tức thị trường (Market News)
+    test(`SEC_STRESS_001_NEWS: Stress test màn Tin tức thị trường (Burst load ${STRESS_LOAD} requests tìm kiếm & lọc danh mục)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_001_NEWS', STRESS_LOAD, (i) =>
+        request.get(`${BASE_URL}/tin-tuc-thi-truong?keyword=quy_hoach_${i}&tag=vi-mo`, { timeout: 15000 })
+      );
     });
 
     // 2. Màn Tin rao vặt (Classified Ads)
-    test('SEC_STRESS_002_ADS: Stress test màn Tin rao vặt (Gửi song song 30 requests tải danh sách tin bài & lọc vị trí)', async ({ request }) => {
-      const promises = Array.from({ length: 30 }).map((_, i) =>
-        request.get(`${BASE_URL}/tin-rao-vat?page=${(i % 5) + 1}&category=ban-nha-dat`).catch((err) => ({ error: err }))
+    test(`SEC_STRESS_002_ADS: Stress test màn Tin rao vặt (Gửi song song ${STRESS_LOAD} requests tải danh sách & lọc vị trí)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_002_ADS', STRESS_LOAD, (i) =>
+        request.get(`${BASE_URL}/tin-rao-vat?page=${(i % 5) + 1}&category=ban-nha-dat`, { timeout: 15000 })
       );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(30);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
     });
 
     // 3. Màn Bản đồ & Tìm kiếm (Map & Spatial Search)
-    test('SEC_STRESS_003_MAP: Stress test màn Bản đồ (Gửi dồn dập 30 requests truy vấn toạ độ & polygon lớp bản đồ)', async ({ request }) => {
-      const promises = Array.from({ length: 30 }).map((_, i) =>
-        request.get(`${BASE_URL}/ban-do?lat=21.02${i}&lng=105.85${i}&zoom=14`).catch((err) => ({ error: err }))
+    test(`SEC_STRESS_003_MAP: Stress test màn Bản đồ (Gửi dồn dập ${STRESS_LOAD} requests truy vấn toạ độ & lớp bản đồ)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_003_MAP', STRESS_LOAD, (i) =>
+        request.get(`${BASE_URL}/ban-do?lat=21.02${i % 100}&lng=105.85${i % 100}&zoom=14`, { timeout: 15000 })
       );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(30);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
     });
 
     // 4. Màn Đăng nhập & Tài khoản (Auth & User Profile)
-    test('SEC_STRESS_004_AUTH: Stress test màn Đăng nhập & Profile (Brute-force & Auth Rate Limiting 25 requests)', async ({ request }) => {
-      const promises = Array.from({ length: 25 }).map((_, i) =>
+    test(`SEC_STRESS_004_AUTH: Stress test màn Đăng nhập & Profile (Brute-force & Auth Rate Limiting ${STRESS_LOAD} requests)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_004_AUTH', STRESS_LOAD, (i) =>
         request.post(`${BASE_URL}/api/auth/login`, {
-          data: { username: `user_stress_${i}`, password: `Pass_Stress_${i}` }
-        }).catch((err) => ({ error: err }))
+          data: { username: `user_stress_${i}`, password: `Pass_Stress_${i}` },
+          timeout: 15000,
+        })
       );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(25);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      // Auth requests must return standard HTTP codes (400, 401, 403, 429) without HTTP 500 crash
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
     });
 
     // 5. Màn Cẩm nang BĐS (Handbook)
-    test('SEC_STRESS_005_HANDBOOK: Stress test màn Cẩm nang BĐS (Burst load 25 requests tải bài viết cẩm nang)', async ({ request }) => {
-      const promises = Array.from({ length: 25 }).map((_, i) =>
-        request.get(`${BASE_URL}/cam-nang?category=phap-ly&page=${(i % 3) + 1}`).catch((err) => ({ error: err }))
+    test(`SEC_STRESS_005_HANDBOOK: Stress test màn Cẩm nang BĐS (Burst load ${STRESS_LOAD} requests tải bài viết cẩm nang)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_005_HANDBOOK', STRESS_LOAD, (i) =>
+        request.get(`${BASE_URL}/cam-nang?category=phap-ly&page=${(i % 3) + 1}`, { timeout: 15000 })
       );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(25);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
     });
 
     // 6. Màn Công cụ tài chính / Vay (Financial Tools)
-    test('SEC_STRESS_006_TOOLS: Stress test màn Công cụ tài chính (Gửi dồn dập 25 requests tính toán lãi vay & thuế)', async ({ request }) => {
-      const promises = Array.from({ length: 25 }).map((_, i) =>
-        request.get(`${BASE_URL}/api/tools/loan-calculator?amount=${1000000000 + i * 10000000}&rate=8.5&months=120`).catch((err) => ({ error: err }))
+    test(`SEC_STRESS_006_TOOLS: Stress test màn Công cụ tài chính (Gửi dồn dập ${STRESS_LOAD} requests tính toán lãi vay & thuế)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
+      await runStressBurst(request, testInfo, 'SEC_STRESS_006_TOOLS', STRESS_LOAD, (i) =>
+        request.get(`${BASE_URL}/api/tools/loan-calculator?amount=${1000000000 + (i % 50) * 10000000}&rate=8.5&months=120`, { timeout: 15000 })
       );
-      const results = await Promise.all(promises);
-      expect(results.length).toBe(25);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
     });
 
     // 7. Stress test đa màn hình đồng thời (Cross-Module Parallel Multi-Page Load Test)
-    test('SEC_STRESS_007_ALL_PAGES: Stress test ĐA MÀN HÌNH ĐỒNG THỜI (Tải song song Tin tức, Tin rao, Bản đồ, Cẩm nang & Auth)', async ({ request }) => {
+    test(`SEC_STRESS_007_ALL_PAGES: Stress test ĐA MÀN HÌNH ĐỒNG THỜI (${STRESS_LOAD} requests song song toàn hệ thống)`, async ({ request }, testInfo) => {
+      test.setTimeout(180000);
       const endpoints = [
+        `${BASE_URL}/`,
         `${BASE_URL}/tin-tuc-thi-truong`,
         `${BASE_URL}/tin-rao-vat`,
         `${BASE_URL}/ban-do`,
+        `${BASE_URL}/tour-360`,
+        `${BASE_URL}/tai-lieu`,
         `${BASE_URL}/cam-nang`,
         `${BASE_URL}/bang-gia`,
-        `${BASE_URL}/tong-quan-tai-khoan`
+        `${BASE_URL}/nhan-thuong`,
+        `${BASE_URL}/tong-quan-tai-khoan`,
       ];
 
-      // Replicate 6 requests for each of the 6 main screens = 36 parallel cross-module requests
-      const multiPagePromises: Promise<any>[] = [];
-      for (let i = 0; i < 6; i++) {
-        endpoints.forEach((ep) => {
-          multiPagePromises.push(request.get(ep).catch((err) => ({ error: err })));
-        });
-      }
-
-      const results = await Promise.all(multiPagePromises);
-      expect(results.length).toBe(36);
-
-      const statuses = results.map((r) => ('status' in r && typeof r.status === 'function' ? r.status() : 0));
-      // System must hold up under cross-module concurrent load without internal 500 crashes
-      expect(statuses.some((code) => code >= 500 && code < 600)).toBeFalsy();
+      await runStressBurst(request, testInfo, 'SEC_STRESS_007_ALL_PAGES', STRESS_LOAD, (i) =>
+        request.get(endpoints[i % endpoints.length], { timeout: 15000 })
+      );
     });
   });
 });

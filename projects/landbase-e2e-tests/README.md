@@ -82,7 +82,7 @@ Các lệnh chính được khai báo trong `package.json` ở gốc repository:
 - `npm run test:api:utility`: Chạy 32 test cases của API Tiện ích & Dịch vụ quanh khu vực (/utilities-detail).
 - `npm run test:api:onboarding`: Chạy 46 test cases của API Onboarding & Nhận thưởng tân thủ (/api/v1.0/auth/rewards/onboarding & /users/*).
 - `npm run test:chat:ui`: Chạy bộ test tự động thao tác người dùng E2E cho chức năng Chat AI (UI kết hợp API SSE stream).
-- `node run-tests.js --platform=1 --suite=12`: Chạy bộ test tự động Web UI E2E chức năng Phân tích khu vực bằng AI & Xem báo cáo AI (14 test cases).
+- `node run-tests.js --platform=1 --suite=12`: Chạy bộ test Web UI E2E Tổng quan khu vực, tìm gợi ý cho 6 địa giới (Hải Phòng, Hưng Yên, Ninh Bình, Nghĩa Đô, Bạch Mai, Hồng Hà) và mở khóa tài liệu (21 test cases). Case mở khóa dùng API giả lập, không trừ Vàng DEV.
 - `node run-tests.js --platform=1 --suite=13`: Chạy bộ test tự động Web UI E2E chức năng Bảng giá đất & Bản đồ nhiệt GIS (26 test cases: UI-LP-001 -> UI-LP-026).
 - `npm run postman:export`: Đồng bộ và xuất ra các file Postman Collection & Environment mới nhất.
 

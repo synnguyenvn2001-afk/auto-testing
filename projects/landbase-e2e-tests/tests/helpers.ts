@@ -90,7 +90,7 @@ export async function loginIfNeeded(page: Page) {
     await loginTrigger.click({ force: true }).catch(() => {});
     await page.waitForTimeout(1000); // Đợi Modal hiển thị hoàn tất
 
-    const dialogModal = page.locator('div[role="dialog"]').first();
+    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
 
     const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();

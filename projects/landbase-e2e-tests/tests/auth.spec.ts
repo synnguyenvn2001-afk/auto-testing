@@ -7,12 +7,12 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
   test.beforeEach(async ({ context, page }) => {
     await context.clearCookies();
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
-    await page.goto(baseUrl, { waitUntil: 'commit', timeout: 15000 }).catch(() => {});
+    await page.goto(baseUrl, { waitUntil: 'commit', timeout: 15000 }).catch(() => { });
     await page.evaluate(() => {
       localStorage.clear();
       sessionStorage.clear();
-    }).catch(() => {});
-    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    }).catch(() => { });
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => { });
     await skipOnboardingTour(page);
   });
 
@@ -25,7 +25,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"], [class*="modal"], [class*="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content), [class*="modal"]:not(#driver-popover-content), [class*="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       const submitBtn = dialogModal.locator('button:not(:has-text("Google")):has-text("Đăng nhập"), button[type="submit"], #login-continue-btn').first();
@@ -48,7 +48,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();
@@ -71,7 +71,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       // Switch to Register screen via "Thiết lập hồ sơ mới" button/link
@@ -111,7 +111,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       const passwordInput = dialogModal.locator('#login-password, input[type="password"]').first();
@@ -136,7 +136,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();
@@ -157,7 +157,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       // Click close button (top right X icon button in Radix UI modal)
@@ -169,7 +169,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
 
       // If modal is still visible due to Radix state transition, send Escape key as fallback
       if (await dialogModal.isVisible().catch(() => false)) {
-        await page.keyboard.press('Escape').catch(() => {});
+        await page.keyboard.press('Escape').catch(() => { });
         await page.waitForTimeout(500);
       }
 
@@ -181,7 +181,7 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
       await expect(loginTrigger).toBeVisible();
       await loginTrigger.click({ force: true });
 
-      const modalContainer = page.locator('div[role="dialog"]').first();
+      const modalContainer = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(modalContainer).toBeVisible();
 
       // 1. Verify Login Modal title and Google button
@@ -217,19 +217,19 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
 
     test('AUTH_LOG_003: Đăng nhập thành công với tài khoản và mật khẩu hợp lệ', async ({ page }) => {
       const loginTrigger = page.locator('#login-trigger-btn, button:has-text("Đăng nhập")').first();
-      
+
       // Nếu trạng thái trình duyệt đã đăng nhập từ testcase trước, làm sạch session để trở về Guest
       if (!(await loginTrigger.isVisible({ timeout: 3000 }).catch(() => false))) {
         await page.context().clearCookies();
-        await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
-        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+        await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => { });
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => { });
         await skipOnboardingTour(page);
       }
 
       await expect(loginTrigger).toBeVisible({ timeout: 10000 });
       await loginTrigger.click({ force: true });
 
-      const dialogModal = page.locator('div[role="dialog"]').first();
+      const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
       await expect(dialogModal).toBeVisible();
 
       const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();
