@@ -973,11 +973,18 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
   }
 
   async function openRewardsScreen(forceReload = false) {
-    if (!sharedPage.url().includes('/nhan-thuong') || forceReload) {
+    const hasLoadError = await sharedPage.locator('text=/Không thể tải dữ liệu nhận thưởng/i').isVisible({ timeout: 300 }).catch(() => false);
+    if (!sharedPage.url().includes('/nhan-thuong') || forceReload || hasLoadError) {
       await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     }
     await closeActiveTourOrModal();
-    await expect(sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first()).toBeVisible({ timeout: 15000 });
+    const h1 = sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first();
+    if (!(await h1.isVisible({ timeout: 6000 }).catch(() => false))) {
+      // Nếu trang vừa gặp lỗi tạm thời ("Không thể tải dữ liệu nhận thưởng."), tự động tải lại 1 lần
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+      await closeActiveTourOrModal();
+    }
+    await expect(h1).toBeVisible({ timeout: 15000 });
     await sharedPage.locator('section.grid > div[data-slot="card"]').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   }
 

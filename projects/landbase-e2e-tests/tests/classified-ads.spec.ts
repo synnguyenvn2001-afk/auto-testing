@@ -181,10 +181,10 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      const cityTrigger = page.locator('text=/Hà Nội|Tỉnh|Thành phố/i').first();
+      const cityTrigger = page.locator('button, [role="combobox"], input, div').filter({ hasText: /Hà Nội|Tỉnh|Thành phố|Khu vực|Toàn quốc/i }).locator('visible=true').first();
       await expect(cityTrigger).toBeVisible({ timeout: 15000 });
 
-      const wardTrigger = page.locator('text=/Đống Đa|Quận|Phường/i').first();
+      const wardTrigger = page.locator('button, [role="combobox"], input, div').filter({ hasText: /Đống Đa|Quận|Phường|Xã|Khu vực|Tất cả/i }).locator('visible=true').first();
       await expect(wardTrigger).toBeVisible({ timeout: 15000 });
     });
   });

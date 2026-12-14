@@ -10,6 +10,7 @@ test.describe('Navigation Tests', () => {
   });
 
   test('should navigate to all main pages via sidebar links', async ({ page }) => {
+    test.setTimeout(60000);
     // 1. Navigation to "Bản đồ"
     const mapLink = page.locator('a:has-text("Bản đồ"), button:has-text("Bản đồ")').first();
     await expect(mapLink).toBeVisible();

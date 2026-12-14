@@ -34,11 +34,18 @@ export async function gotoAndSkipIf504(page: Page, url: string, options?: Parame
  * Checks if the onboarding tour overlay (driver.js) is visible and skips it by clicking the 'x' (close) button.
  */
 export async function skipOnboardingTour(page: Page) {
-  const closeTourBtn = page.locator('.driver-popover-close-btn, button:has-text("×"), button.driver-close-btn, [aria-label*="close"i]').first();
-  const appeared = await closeTourBtn.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
-  if (appeared) {
+  // Chặn hoàn toàn Driver.js tour overlay nổi lên trễ (delayMs ~700ms+) và mở khóa pointer-events của body.driver-active
+  await page.addStyleTag({
+    content: '.driver-overlay, .driver-popover { display: none !important; pointer-events: none !important; visibility: hidden !important; } body.driver-active, body.driver-active * { pointer-events: auto !important; }',
+  }).catch(() => {});
+  await page.evaluate(() => {
+    try {
+      document.querySelectorAll('.driver-overlay, .driver-popover').forEach((el) => el.remove());
+    } catch {}
+  }).catch(() => {});
+  const closeTourBtn = page.locator('.driver-popover-close-btn, button.driver-close-btn').first();
+  if (await closeTourBtn.isVisible({ timeout: 500 }).catch(() => false)) {
     await closeTourBtn.click({ force: true }).catch(() => {});
-    await page.waitForTimeout(400);
   }
   await page.keyboard.press('Escape').catch(() => {});
 }
