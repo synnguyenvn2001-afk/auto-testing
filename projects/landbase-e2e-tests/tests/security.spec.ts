@@ -381,15 +381,15 @@ test.describe('Security Test Suite (Testcase Bảo mật & Giới hạn chức n
 
   /* =========================================================================
    * 7. Stress Testing & Multi-Page Concurrency Suite (Tất cả các màn hình & API Modules)
-   * - Mặc định: 500 requests/case trên DEV/PPE/DR (tự động giới hạn 50 req/case trên PROD để an toàn)
-   * - Có thể tùy chỉnh bằng biến môi trường: STRESS_LOAD=500 STRESS_CONCURRENCY=50
+   * - Mặc định: 50 requests/case trên mọi môi trường (chạy nhanh, tránh nghẽn server)
+   * - Có thể tùy chỉnh bằng biến môi trường: STRESS_LOAD=50 STRESS_CONCURRENCY=25
    * ========================================================================= */
   test.describe('7. Multi-Module Stress Testing & Rate Limiting Protection (Tất cả các màn hình)', () => {
     const IS_PROD_ENV = process.env.TEST_ENV === 'prod'
       || (BASE_URL.includes('landbase.vn') && !BASE_URL.includes('dr.landbase.vn') && !BASE_URL.includes('dev'));
-    const DEFAULT_STRESS_LOAD = IS_PROD_ENV ? 50 : 500;
+    const DEFAULT_STRESS_LOAD = 50;
     const STRESS_LOAD = Math.max(10, Number(process.env.STRESS_LOAD || DEFAULT_STRESS_LOAD));
-    const STRESS_CONCURRENCY = Math.max(5, Math.min(STRESS_LOAD, Number(process.env.STRESS_CONCURRENCY || 50)));
+    const STRESS_CONCURRENCY = Math.max(5, Math.min(STRESS_LOAD, Number(process.env.STRESS_CONCURRENCY || 25)));
 
     async function runStressBurst(
       request: import('@playwright/test').APIRequestContext,

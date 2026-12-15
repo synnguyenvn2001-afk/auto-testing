@@ -58,6 +58,7 @@ async function clearOverlays(page: Page) {
       const driverClose = document.querySelector('.driver-popover-close-btn') as HTMLElement | null;
       if (driverClose) driverClose.click();
       document.querySelectorAll('.driver-overlay, .driver-popover').forEach(el => el.remove());
+      document.body.classList.remove('driver-active', 'driver-fade');
     } catch {}
   }).catch(() => {});
 }
@@ -298,7 +299,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
       await openLandPricePage(page);
 
       // Tìm thanh phân trang
-      const paginationNav = page.locator('nav, [class*="pagination"]').first();
+      const paginationNav = page.locator('main nav, nav:not(#mobile-bottom-nav), [class*="pagination"]').locator('visible=true').first();
       await expect(paginationNav).toBeVisible({ timeout: 15000 });
 
       // Lấy text hàng đầu tiên ở trang 1

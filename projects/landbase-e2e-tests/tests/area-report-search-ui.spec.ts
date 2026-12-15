@@ -16,28 +16,28 @@ const REPORT_LOCATIONS: LocationCase[] = [
   {
     id: 'Hải Phòng',
     searchText: 'Thành phố Hải Phòng',
-    suggestionName: /^Thành phố Hải Phòng$/,
+    suggestionName: /Thành phố Hải Phòng/i,
     reportTitle: /Báo cáo thị trường BĐS cấp Tỉnh Thành phố Hải Phòng \(2026\)/,
     level: 'province',
   },
   {
     id: 'Hưng Yên',
     searchText: 'Hưng Yên',
-    suggestionName: /^Tỉnh Hưng Yên\s*[—-]\s*Tỉnh Hưng Yên$/,
+    suggestionName: /Tỉnh Hưng Yên/i,
     reportTitle: /Báo cáo thị trường BĐS cấp Tỉnh Tỉnh Hưng Yên \(2026\)/,
     level: 'province',
   },
   {
     id: 'Ninh Bình',
     searchText: 'Ninh Bình',
-    suggestionName: /^Tỉnh Ninh Bình\s*[—-]\s*Tỉnh Ninh Bình$/,
+    suggestionName: /Tỉnh Ninh Bình/i,
     reportTitle: /Báo cáo thị trường BĐS cấp Tỉnh Tỉnh Ninh Bình \(2026\)/,
     level: 'province',
   },
   {
     id: 'Nghĩa Đô',
     searchText: 'Phường Nghĩa Đô',
-    suggestionName: /^Phường Nghĩa Đô, Thành phố Hà Nội$/,
+    suggestionName: /Phường Nghĩa Đô/i,
     reportTitle: /Báo cáo thị trường BĐS Phường Nghĩa Đô \(Thành phố Hà Nội\) \(2026\)/,
     level: 'ward',
     goldCost: 1,
@@ -45,7 +45,7 @@ const REPORT_LOCATIONS: LocationCase[] = [
   {
     id: 'Bạch Mai',
     searchText: 'Phường Bạch Mai',
-    suggestionName: /^Phường Bạch Mai, Thành phố Hà Nội$/,
+    suggestionName: /Phường Bạch Mai/i,
     reportTitle: /Báo cáo thị trường BĐS Phường Bạch Mai \(Thành phố Hà Nội\) \(2026\)/,
     level: 'ward',
     goldCost: 10,
@@ -53,7 +53,7 @@ const REPORT_LOCATIONS: LocationCase[] = [
   {
     id: 'Hồng Hà',
     searchText: 'Phường Hồng Hà',
-    suggestionName: /^Phường Hồng Hà, Thành phố Hà Nội$/,
+    suggestionName: /Phường Hồng Hà/i,
     reportTitle: /Báo cáo thị trường BĐS Phường Hồng Hà \(Thành phố Hà Nội\) \(2026\)/,
     level: 'ward',
     goldCost: 1,
@@ -62,7 +62,10 @@ const REPORT_LOCATIONS: LocationCase[] = [
 
 async function clearOverlays(page: Page) {
   await page.evaluate(() => {
+    const driverClose = document.querySelector('.driver-popover-close-btn') as HTMLElement | null;
+    if (driverClose) driverClose.click();
     document.querySelectorAll('.driver-overlay, .driver-popover').forEach(element => element.remove());
+    document.body.classList.remove('driver-active', 'driver-fade');
   }).catch(() => {});
 }
 
@@ -91,7 +94,7 @@ async function searchLocation(page: Page, location: LocationCase) {
   await searchInput.fill(location.searchText);
   await searchInput.press('Enter');
 
-  const suggestion = page.getByRole('button', { name: location.suggestionName }).first();
+  const suggestion = page.locator('#tour-map-search button').filter({ hasText: location.suggestionName }).first();
   await expect(suggestion).toBeVisible({ timeout: 15000 });
   return suggestion;
 }

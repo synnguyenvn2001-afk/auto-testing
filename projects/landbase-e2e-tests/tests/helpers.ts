@@ -34,20 +34,42 @@ export async function gotoAndSkipIf504(page: Page, url: string, options?: Parame
  * Checks if the onboarding tour overlay (driver.js) is visible and skips it by clicking the 'x' (close) button.
  */
 export async function skipOnboardingTour(page: Page) {
-  // Chặn hoàn toàn Driver.js tour overlay nổi lên trễ (delayMs ~700ms+) và mở khóa pointer-events của body.driver-active
-  await page.addStyleTag({
-    content: '.driver-overlay, .driver-popover { display: none !important; pointer-events: none !important; visibility: hidden !important; } body.driver-active, body.driver-active * { pointer-events: auto !important; }',
-  }).catch(() => {});
+  // Đóng đúng cách toàn bộ Driver.js tour (kể cả tour thứ 2 xuất hiện nối tiếp như "Bộ lọc tin rao vặt")
+  // KHÔNG dùng display:none trước khi đóng, vì làm vậy sẽ khiến Driver.js vẫn chạy ngầm và chặn sự kiện click của Popover!
+  for (let round = 0; round < 4; round++) {
+    const hasTour = await page.evaluate(() => {
+      const closeBtn = document.querySelector('.driver-popover-close-btn, button.driver-close-btn') as HTMLElement | null;
+      if (closeBtn) {
+        closeBtn.click();
+        return true;
+      }
+      return document.body.classList.contains('driver-active') || !!document.querySelector('.driver-overlay, .driver-popover');
+    }).catch(() => false);
+
+    if (!hasTour) break;
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(400);
+  }
+
+  // Dọn sạch tàn dư DOM/class nếu tour còn sót lại sau khi đã hủy state JS
   await page.evaluate(() => {
     try {
       document.querySelectorAll('.driver-overlay, .driver-popover').forEach((el) => el.remove());
+      document.body.classList.remove('driver-active', 'driver-fade');
     } catch {}
   }).catch(() => {});
-  const closeTourBtn = page.locator('.driver-popover-close-btn, button.driver-close-btn').first();
-  if (await closeTourBtn.isVisible({ timeout: 500 }).catch(() => false)) {
-    await closeTourBtn.click({ force: true }).catch(() => {});
+
+  // Tự động đóng modal "Chọn vị trí quan tâm" nếu tài khoản trên PPE/DR chưa hoàn tất bước chọn vị trí lần đầu
+  const locationModal = page.locator('div[role="dialog"]').filter({ hasText: /Chọn vị trí quan tâm/i }).first();
+  if (await locationModal.isVisible({ timeout: 500 }).catch(() => false)) {
+    const closeLocBtn = locationModal.getByRole('button', { name: /Đóng|Hủy|Close/i }).first();
+    if (await closeLocBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await closeLocBtn.click({ force: true }).catch(() => {});
+      await locationModal.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    } else {
+      await page.keyboard.press('Escape').catch(() => {});
+    }
   }
-  await page.keyboard.press('Escape').catch(() => {});
 }
 
 /**

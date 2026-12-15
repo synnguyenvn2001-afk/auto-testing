@@ -27,15 +27,22 @@ setup('authenticate user once and save storage state', async ({ page }) => {
   await page.waitForTimeout(2000);
   await skipOnboardingTour(page);
 
-  // 1. Tìm nút Đăng nhập góc trên phải
-  const loginTrigger = page.locator('button, a').filter({ hasText: /^đăng nhập$/i }).or(page.locator('button:has-text("Đăng nhập")')).first();
+  // 1. Tìm nút Đăng nhập góc trên phải & mở Modal Đăng nhập (thử lại nếu tour vừa đóng)
+  const loginTrigger = page.locator('#login-trigger-btn, button:has-text("Đăng nhập")').first();
+  const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
   await expect(loginTrigger).toBeVisible({ timeout: 15000 });
   console.log('Clicking login button...');
-  await loginTrigger.click({ force: true });
-  await page.waitForTimeout(1000);
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await skipOnboardingTour(page);
+    await loginTrigger.click({ force: true });
+    if (await dialogModal.isVisible({ timeout: 3500 }).catch(() => false)) {
+      break;
+    }
+    await page.waitForTimeout(800);
+  }
 
   // 2. Chờ Modal Popup Đăng nhập
-  const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
   await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
   const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();

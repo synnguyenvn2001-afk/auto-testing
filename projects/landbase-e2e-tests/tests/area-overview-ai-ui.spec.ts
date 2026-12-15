@@ -53,6 +53,7 @@ async function clearOverlays(page: Page) {
       const driverClose = document.querySelector('.driver-popover-close-btn') as HTMLElement | null;
       if (driverClose) driverClose.click();
       document.querySelectorAll('.driver-overlay, .driver-popover').forEach(el => el.remove());
+      document.body.classList.remove('driver-active', 'driver-fade');
     } catch {}
   }).catch(() => {});
 }
@@ -329,17 +330,38 @@ test.describe('LandBase Web UI E2E – Phân tích khu vực bằng AI & Xem bá
     };
 
     async function openOverviewAtCoords(page: Page, coords: string) {
-      await page.goto(`${WEBAPP_URL}/ban-do`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      const [latStr, lngStr] = coords.split(',').map(s => s.trim());
+      const latPrefix = latStr.slice(0, 5); // vd: "20.84"
+
+      // Điều hướng thẳng đến tọa độ /ban-do/@lat,lng,15z để bản đồ & card thông tin mở đúng vị trí đích
+      await page.goto(`${WEBAPP_URL}/ban-do/@${latStr},${lngStr},15z`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
       await skipOnboardingTour(page);
       await clearOverlays(page);
       await closeSearchGuide(page);
 
-      const searchInput = page.locator('input[placeholder*="Tìm kiếm khu vực"], input[placeholder*="Tìm kiếm"]').first();
-      await expect(searchInput).toBeVisible({ timeout: 15000 });
-      await searchInput.click({ force: true });
-      await searchInput.fill(coords);
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(2500);
+      // Nếu card bên trái chưa hiện tọa độ đích, fallback nhập tọa độ vào ô tìm kiếm + Enter
+      const hasTargetCard = await page.locator('#tour-map-search').filter({ hasText: latPrefix }).first()
+        .isVisible({ timeout: 4000 }).catch(() => false);
+
+      if (!hasTargetCard) {
+        const searchInput = page.locator('input[placeholder*="Tìm kiếm khu vực"], input[placeholder*="Tìm kiếm"]').first();
+        await expect(searchInput).toBeVisible({ timeout: 15000 });
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await skipOnboardingTour(page);
+          await clearOverlays(page);
+          await searchInput.click({ force: true });
+          await searchInput.fill(coords);
+          await page.waitForTimeout(400);
+          await searchInput.press('Enter');
+          const moved = await page.locator('#tour-map-search').filter({ hasText: latPrefix }).first()
+            .waitFor({ state: 'visible', timeout: 5000 })
+            .then(() => true)
+            .catch(() => false);
+          if (moved) break;
+        }
+      }
+
       await clearOverlays(page);
 
       const detailBtn = page.locator('button:has-text("Xem chi tiết")').first();

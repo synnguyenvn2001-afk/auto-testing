@@ -13,8 +13,9 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
     await context.setGeolocation({ latitude: 21.0285, longitude: 105.8542 });
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
-    const response = await page.goto(`${baseUrl}/tin-rao-vat`).catch(() => null);
+    const response = await page.goto(`${baseUrl}/tin-rao-vat`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
     await checkAndSkipIf504(page, response);
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     await skipOnboardingTour(page);
   });
 
@@ -177,15 +178,45 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
   // PHẦN 4: BỘ LỌC ĐỊA ĐIỂM (TỈNH / THÀNH PHỐ, QUẬN / HUYỆN)
   // =========================================================================
   test.describe('4. Bộ lọc địa điểm Tin rao vặt', () => {
-    test('Kiểm tra chọn Tỉnh/Thành phố (Hà Nội) và Quận/Huyện (Đống Đa)', async ({ page }) => {
+    test('Kiểm tra chọn Tỉnh/Thành phố (Hà Nội) và Phường/Xã (Đống Đa)', async ({ page }) => {
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      const cityTrigger = page.locator('button, [role="combobox"], input, div').filter({ hasText: /Hà Nội|Tỉnh|Thành phố|Khu vực|Toàn quốc/i }).locator('visible=true').first();
+      // 1. Xác nhận ô Tỉnh/Thành phố đang hiển thị Thành phố Hà Nội (hoặc chọn Thành phố Hà Nội)
+      const cityTrigger = page.locator('main button[data-slot="popover-trigger"]').filter({ hasText: /Hà Nội|Tỉnh|Thành phố/i }).locator('visible=true').first();
       await expect(cityTrigger).toBeVisible({ timeout: 15000 });
+      if (!/Hà Nội/i.test(await cityTrigger.innerText())) {
+        await cityTrigger.click({ force: true });
+        const citySearch = page.locator('[data-slot="popover-content"] input, input[placeholder*="Tìm"i]').first();
+        if (await citySearch.isVisible({ timeout: 3000 }).catch(() => false)) {
+          await citySearch.fill('Hà Nội');
+          await page.waitForTimeout(400);
+        }
+        const hanoiOpt = page.locator('[data-slot="popover-content"] [role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] button, [role="option"]').filter({ hasText: /Thành phố Hà Nội/i }).first();
+        await expect(hanoiOpt).toBeVisible({ timeout: 5000 });
+        await hanoiOpt.click({ force: true });
+        await page.waitForTimeout(800);
+      }
+      await expect(cityTrigger).toContainText(/Hà Nội/i);
 
-      const wardTrigger = page.locator('button, [role="combobox"], input, div').filter({ hasText: /Đống Đa|Quận|Phường|Xã|Khu vực|Tất cả/i }).locator('visible=true').first();
+      // 2. Bấm mở ô Phường/xã -> tìm và chọn "Phường Đống Đa"
+      const wardTrigger = page.locator('main button[data-slot="popover-trigger"]').filter({ hasText: /Phường|Xã|Đống Đa/i }).locator('visible=true').first();
       await expect(wardTrigger).toBeVisible({ timeout: 15000 });
+      await wardTrigger.click({ force: true });
+      await page.waitForTimeout(500);
+
+      const wardSearch = page.locator('[data-slot="popover-content"] input, input[placeholder*="Tìm"i]').first();
+      await expect(wardSearch).toBeVisible({ timeout: 8000 });
+      await wardSearch.fill('Đống Đa');
+      await page.waitForTimeout(500);
+
+      const dongDaOpt = page.locator('[data-slot="popover-content"] [role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] button, [role="option"]').filter({ hasText: /Đống Đa/i }).first();
+      await expect(dongDaOpt).toBeVisible({ timeout: 5000 });
+      await dongDaOpt.click({ force: true });
+      await page.waitForTimeout(1500);
+
+      // 3. Khẳng định ô Phường/xã đã thực sự đổi sang "Đống Đa"
+      await expect(wardTrigger).toContainText(/Đống Đa/i, { timeout: 8000 });
     });
   });
 
@@ -206,20 +237,19 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await skipOnboardingTour(page);
 
         // Find and click the sort dropdown button ("Sắp xếp: Mới nhất" etc.)
-        const sortTrigger = page.locator('button, [data-slot="popover-trigger"], span').filter({ hasText: /Sắp xếp/i }).first();
-        if (await sortTrigger.isVisible().catch(() => false)) {
-          await sortTrigger.click({ force: true });
-          await page.waitForTimeout(500);
+        const sortTrigger = page.locator('main button[data-slot="popover-trigger"]').filter({ hasText: /Sắp xếp|Mới nhất|Cũ nhất|Giá/i }).locator('visible=true').first();
+        await expect(sortTrigger).toBeVisible({ timeout: 10000 });
+        await sortTrigger.click({ force: true });
+        await page.waitForTimeout(400);
 
-          // Select option from dropdown list
-          const optionItem = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: option.regex }).first();
-          if (await optionItem.isVisible({ timeout: 3000 }).catch(() => false)) {
-            await optionItem.click({ force: true });
-            await page.waitForTimeout(1500);
-          }
-        }
+        // Chỉ chọn option nằm bên trong popover/menu (tránh bấm nhầm lại nút trigger)
+        const optionItem = page.locator('[data-slot="popover-content"] button, [data-slot="popover-content"] [role="option"], [role="menuitem"], [role="option"]').filter({ hasText: option.regex }).first();
+        await expect(optionItem).toBeVisible({ timeout: 5000 });
+        await optionItem.click({ force: true });
+        await page.waitForTimeout(1500);
 
-        await expect(page.locator('body')).toBeVisible();
+        // Khẳng định bắt buộc nút Sắp xếp đã đổi sang đúng giá trị vừa chọn
+        await expect(sortTrigger).toContainText(option.regex, { timeout: 8000 });
       });
     }
   });
@@ -232,18 +262,24 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      // Category filter dropdown button (e.g. "Tất cả", "Tất cả nhà bán", "Cho thuê")
-      const catTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Tất cả|Nhà bán|Cho thuê/i }).first();
-      if (await catTrigger.isVisible().catch(() => false)) {
-        await catTrigger.click({ force: true });
-        await page.waitForTimeout(500);
+      // Category filter dropdown button (2 cấp: Tất cả BĐS -> Nhà đất bán -> Tất cả nhà bán)
+      const catTrigger = page.locator('main button').filter({ hasText: /Tất cả|Nhà bán|Cho thuê/i }).first();
+      await expect(catTrigger).toBeVisible({ timeout: 10000 });
+      await catTrigger.click({ force: true });
+      await page.waitForTimeout(400);
 
-        const banOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Tất cả nhà bán|Nhà bán|Bán/i }).first();
-        if (await banOption.isVisible().catch(() => false)) {
-          await banOption.click({ force: true });
-          await page.waitForTimeout(2000);
-        }
+      const banParent = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Nhà đất bán/i }).first();
+      if (await banParent.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await banParent.hover().catch(() => {});
+        await banParent.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(400);
       }
+
+      const banOption = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /^Tất cả nhà bán$/i }).first()
+        .or(page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Tất cả nhà bán|Tất cả bán/i }).first());
+      await expect(banOption).toBeVisible({ timeout: 5000 });
+      await banOption.click({ force: true });
+      await page.waitForTimeout(2000);
 
       // Verify cards in list display "Bán" tag
       const banTags = page.locator('span, div, label').filter({ hasText: /^Bán$/i });
@@ -257,18 +293,24 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      // Category filter dropdown button
-      const catTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Tất cả|Nhà bán|Cho thuê/i }).first();
-      if (await catTrigger.isVisible().catch(() => false)) {
-        await catTrigger.click({ force: true });
-        await page.waitForTimeout(500);
+      // Category filter dropdown button (2 cấp: Tất cả BĐS -> Nhà đất cho thuê -> Tất cả cho thuê)
+      const catTrigger = page.locator('main button').filter({ hasText: /Tất cả|Nhà bán|Cho thuê/i }).first();
+      await expect(catTrigger).toBeVisible({ timeout: 10000 });
+      await catTrigger.click({ force: true });
+      await page.waitForTimeout(400);
 
-        const choThueOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Tất cả cho thuê|Cho thuê/i }).first();
-        if (await choThueOption.isVisible().catch(() => false)) {
-          await choThueOption.click({ force: true });
-          await page.waitForTimeout(2000);
-        }
+      const choThueParent = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Nhà đất cho thuê/i }).first();
+      if (await choThueParent.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await choThueParent.hover().catch(() => {});
+        await choThueParent.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(400);
       }
+
+      const choThueOption = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /^Tất cả cho thuê$/i }).first()
+        .or(page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Tất cả cho thuê/i }).first());
+      await expect(choThueOption).toBeVisible({ timeout: 5000 });
+      await choThueOption.click({ force: true });
+      await page.waitForTimeout(2000);
 
       // Verify cards in list display "Cho thuê" tag
       const choThueTags = page.locator('span, div, label').filter({ hasText: /^Cho thuê$/i });
@@ -287,17 +329,22 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      const catTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Tất cả|Nhà bán|Cho thuê|Căn hộ|Đất/i }).first();
-      if (await catTrigger.isVisible().catch(() => false)) {
-        await catTrigger.click({ force: true });
-        await page.waitForTimeout(500);
+      const catTrigger = page.locator('main button').filter({ hasText: /Tất cả|Nhà bán|Cho thuê|Căn hộ|Đất/i }).first();
+      await expect(catTrigger).toBeVisible({ timeout: 10000 });
+      await catTrigger.click({ force: true });
+      await page.waitForTimeout(400);
 
-        const subCatOption = page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Căn hộ chung cư|Đất|Nhà riêng|Nhà mặt phố/i }).first();
-        if (await subCatOption.isVisible().catch(() => false)) {
-          await subCatOption.click({ force: true });
-          await page.waitForTimeout(2000);
-        }
+      const banParent = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Nhà đất bán/i }).first();
+      if (await banParent.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await banParent.hover().catch(() => {});
+        await banParent.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(400);
       }
+
+      const subCatOption = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Căn hộ chung cư|Đất|Nhà riêng|Nhà mặt phố/i }).first();
+      await expect(subCatOption).toBeVisible({ timeout: 5000 });
+      await subCatOption.click({ force: true });
+      await page.waitForTimeout(2000);
       await expect(page.locator('body')).toBeVisible();
     });
 
@@ -402,17 +449,25 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
     });
 
     test('Kiểm tra trường hợp không tìm thấy tin rao vặt: Hiển thị thông báo "Không tìm thấy tin rao vặt phù hợp"', async ({ page }) => {
+      test.setTimeout(60000);
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
       // Filter with an extreme price value to trigger empty results
       const priceTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Khoảng giá|Giá/i }).first();
       await expect(priceTrigger).toBeVisible({ timeout: 10000 });
-      await priceTrigger.click({ force: true });
-      await page.waitForTimeout(500);
 
       const minPriceInput = page.locator('input[placeholder*="Từ"i], input[placeholder*="tu"i]').first();
       const maxPriceInput = page.locator('input[placeholder*="Đến"i], input[placeholder*="den"i]').first();
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await skipOnboardingTour(page);
+        await priceTrigger.click({ force: true });
+        if (await minPriceInput.isVisible({ timeout: 2500 }).catch(() => false)) {
+          break;
+        }
+        await page.waitForTimeout(500);
+      }
 
       await expect(minPriceInput).toBeVisible({ timeout: 5000 });
       await minPriceInput.fill('99999');
@@ -423,9 +478,9 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await applyBtn.click({ force: true });
       await page.waitForTimeout(2000);
 
-      // Bắt buộc phải hiển thị thông báo empty state theo đúng giao diện
+      // Bắt buộc phải hiển thị thông báo empty state theo đúng giao diện (chờ đủ lâu cho API PROD trả kết quả lọc)
       const emptyStateText = page.locator('text=/Không có tin rao vặt phù hợp|Thử mở rộng khu vực|Không tìm thấy tin rao vặt/i').first();
-      await expect(emptyStateText).toBeVisible({ timeout: 10000 });
+      await expect(emptyStateText).toBeVisible({ timeout: 25000 });
     });
   });
 
@@ -437,20 +492,26 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       await page.waitForTimeout(2000);
       await skipOnboardingTour(page);
 
-      // 1. Select Category: "Đất"
-      const catTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Tất cả|Nhà bán|Cho thuê|Căn hộ|Đất/i }).first();
-      if (await catTrigger.isVisible().catch(() => false)) {
-        await catTrigger.click({ force: true });
-        await page.waitForTimeout(500);
+      // 1. Select Category: "Đất" (2 cấp: Tất cả BĐS -> Nhà đất bán -> Đất)
+      const catTrigger = page.locator('main button').filter({ hasText: /Tất cả|Nhà bán|Cho thuê|Căn hộ|Đất/i }).first();
+      await expect(catTrigger).toBeVisible({ timeout: 10000 });
+      await catTrigger.click({ force: true });
+      await page.waitForTimeout(400);
 
-        const datOption = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: /^Đất$/i }).or(
-          page.locator('[role="option"], [role="menuitem"], button, label, span').filter({ hasText: /Đất/i })
-        ).first();
-        if (await datOption.isVisible().catch(() => false)) {
-          await datOption.click({ force: true });
-          await page.waitForTimeout(1500);
+      const banParent = page.locator('[role="menuitem"], [role="option"]').filter({ hasText: /Nhà đất bán/i }).first();
+      const datOption = page.getByRole('menuitem', { name: /^(Bán đất|Đất)$/i }).first();
+      if (await banParent.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await banParent.hover().catch(() => {});
+        await page.waitForTimeout(500);
+        if (!(await datOption.isVisible({ timeout: 1500 }).catch(() => false))) {
+          await banParent.click({ force: true }).catch(() => {});
+          await page.waitForTimeout(500);
         }
       }
+
+      await expect(datOption).toBeVisible({ timeout: 5000 });
+      await datOption.click({ force: true });
+      await page.waitForTimeout(1500);
 
       // 2. Select Price Range: 2 tỷ - 22 tỷ
       const priceTrigger = page.locator('button, [data-slot="popover-trigger"]').filter({ hasText: /Khoảng giá|Giá/i }).first();
@@ -867,19 +928,20 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
         await page.waitForLoadState('domcontentloaded');
         await skipOnboardingTour(page);
 
-        // Click dropdown chọn khoảng thời gian đăng tin (Ví dụ: 3 ngày, 1 tuần, 1 tháng, 3 tháng)
-        const timeSelectTrigger = page.locator('button, [data-slot="popover-trigger"], [class*="select"]').filter({ hasText: /3 ngày|1 tuần|1 tháng|3 tháng|Thời gian|Khoảng thời gian/i }).first();
-        if (await timeSelectTrigger.isVisible({ timeout: 5000 }).catch(() => false)) {
-          await timeSelectTrigger.click({ force: true });
-          await page.waitForTimeout(500);
+        // Click dropdown chọn khoảng thời gian đăng tin (3 ngày, 1 tuần, 1 tháng, 3 tháng)
+        const timeSelectTrigger = page.locator('main button[data-slot="popover-trigger"]').filter({ hasText: /3 ngày|1 tuần|1 tháng|3 tháng|Thời gian|Khoảng thời gian/i }).locator('visible=true').first();
+        await expect(timeSelectTrigger).toBeVisible({ timeout: 10000 });
+        await timeSelectTrigger.click({ force: true });
+        await page.waitForTimeout(400);
 
-          // Chọn option tương ứng từ danh sách dropdown
-          const optionItem = page.locator('[role="option"], [role="menuitem"], button, div, span').filter({ hasText: new RegExp(`^${opt.name}$`, 'i') }).first();
-          if (await optionItem.isVisible({ timeout: 3000 }).catch(() => false)) {
-            await optionItem.click({ force: true });
-            await page.waitForTimeout(2000);
-          }
-        }
+        // Chỉ chọn option nằm bên trong popover/menu (tránh bấm nhầm nút trigger khi chọn "1 tháng")
+        const optionItem = page.locator('[data-slot="popover-content"] button, [data-slot="popover-content"] [role="option"], [role="menuitem"], [role="option"]').filter({ hasText: new RegExp(`^${opt.name}$`, 'i') }).first();
+        await expect(optionItem).toBeVisible({ timeout: 5000 });
+        await optionItem.click({ force: true });
+        await page.waitForTimeout(1500);
+
+        // Khẳng định bắt buộc nút khoảng thời gian đã hiển thị đúng giá trị vừa chọn
+        await expect(timeSelectTrigger).toContainText(new RegExp(opt.name, 'i'), { timeout: 8000 });
 
         // Xác minh danh sách bài viết hiển thị đúng khoảng thời gian hoặc trang hoạt động bình thường
         const cards = page.locator('main div.grid > div, main div.grid > a, main [class*="card"], article');
