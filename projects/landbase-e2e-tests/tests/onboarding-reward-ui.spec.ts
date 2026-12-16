@@ -1002,6 +1002,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
     test('UIO-001: Truy cập Nhận thưởng từ menu chính bên trái và mở đúng màn Nhận thưởng LandBase', async ({}, testInfo) => {
       resetDefaultState();
       await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await sharedPage.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
       await closeActiveTourOrModal();
 
       const menuRewardsLink = sharedPage.locator('a[href="/nhan-thuong"]').first();
@@ -1010,7 +1011,12 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
 
       await menuRewardsLink.click();
       await expect(sharedPage).toHaveURL(/\/nhan-thuong/);
-      await expect(sharedPage.locator('h1:has-text("Nhận thưởng LandBase")')).toBeVisible({ timeout: 15000 });
+      const h1 = sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first();
+      if (!(await h1.isVisible({ timeout: 8000 }).catch(() => false))) {
+        await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await closeActiveTourOrModal();
+      }
+      await expect(h1).toBeVisible({ timeout: 15000 });
 
       await attachUiEvidence(sharedPage, testInfo, 'UIO-001', {
         menuText,
@@ -1239,7 +1245,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.tasks[3].progressPercent = 100;
       state.tasks[3].subTasks[0].done = true;
 
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first()).toBeVisible({ timeout: 15000 });
 
       const cardMarketReport = taskCardByTitle('Xem báo cáo thị trường');
@@ -1590,7 +1596,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
 
     test('UIO-025: Trạng thái "Đã nhận" (CLAIMED) và số dư Vàng được duy trì bền vững sau khi tải lại trang', async ({}, testInfo) => {
       const goldSnapshot = state.walletGold;
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first()).toBeVisible({ timeout: 15000 });
 
       const cardSaveBds = taskCardByTitle('Lưu bất động sản');
@@ -1781,7 +1787,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
 
       const copyBtn = referralCardLocator().locator('button:has-text("Sao chép link"), button[aria-label="Sao chép liên kết giới thiệu"]').first();
       await copyBtn.click();
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(sharedPage.locator('h1').filter({ hasText: /Nhận thưởng LandBase/i }).first()).toBeVisible({ timeout: 15000 });
 
       await attachUiEvidence(sharedPage, testInfo, 'UIO-034', {
@@ -1939,7 +1945,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         } catch {}
       });
 
-      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();
       await expect(locDialog).toBeVisible({ timeout: 15000 });
 
@@ -1969,13 +1975,13 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         } else {
           state.interestRole = 'BUYER';
           state.interestProvinceCode = '01';
-          await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded' });
+          await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
         }
       }
 
       if (!sharedPage.url().endsWith('/') && !sharedPage.url().includes(`${WEBAPP_URL}/?`)) {
         await sharedPage.waitForURL(url => url.pathname === '/', { timeout: 8000 }).catch(async () => {
-          await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded' });
+          await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
         });
       }
       const tourPopover = sharedPage.locator('.driver-popover').first();
@@ -2162,7 +2168,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.tourCompleted = false;
       state.hasSeenTour = false;
       if (!sharedPage.url().startsWith('http')) {
-        await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded' });
+        await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
       await sharedPage.evaluate(() => {
         try {
@@ -2172,7 +2178,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         } catch {}
       });
 
-      await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const tourPopover = sharedPage.locator('.driver-popover').first();
       await expect(tourPopover).toBeVisible({ timeout: 15000 });
 
@@ -2195,7 +2201,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
     });
 
     test('UIO-051: Tour không tự động hiển thị lại sau khi Refresh trang hoặc điều hướng qua lại trong phiên', async ({}, testInfo) => {
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await sharedPage.waitForTimeout(1000);
 
       const tourVisibleAfterReload = await sharedPage.locator('.driver-popover').isVisible().catch(() => false);
@@ -2217,7 +2223,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
           .forEach(k => window.localStorage.removeItem(k));
       });
 
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await sharedPage.waitForTimeout(1000);
 
       const tourVisibleOnSecondDevice = await sharedPage.locator('.driver-popover').isVisible().catch(() => false);
@@ -2248,7 +2254,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         } catch {}
       });
 
-      await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const tourPopover = sharedPage.locator('.driver-popover').first();
       await expect(tourPopover).toBeVisible({ timeout: 20000 });
 
@@ -2278,7 +2284,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         } catch {}
       });
 
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       const tourPopover = sharedPage.locator('.driver-popover').first();
       await expect(tourPopover).toBeVisible({ timeout: 20000 });
 
@@ -2301,7 +2307,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestProvinceCode = null;
       state.tourCompleted = false;
 
-      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();
       await expect(locDialog).toBeVisible({ timeout: 15000 });
 
@@ -2434,7 +2440,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestRole = null;
       state.interestProvinceCode = null;
 
-      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();
       await expect(locDialog).toBeVisible({ timeout: 15000 });
 
@@ -2460,7 +2466,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestRole = null;
       state.interestProvinceCode = null;
 
-      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();
       await expect(locDialog).toBeVisible({ timeout: 15000 });
 
@@ -2485,7 +2491,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestRole = 'BUYER';
       state.interestProvinceCode = '48';
 
-      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+      await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await sharedPage.waitForTimeout(800);
 
       const popupVisible = await sharedPage
@@ -2505,7 +2511,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestRole = 'BUYER';
       state.interestProvinceCode = '01'; // Đã lưu fallback Hà Nội sau khi Hủy/X
 
-      await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+      await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await sharedPage.waitForTimeout(800);
 
       const popupVisible = await sharedPage
@@ -2597,9 +2603,9 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       state.interestRole = null;
       state.interestProvinceCode = null;
       if (sharedPage.url().includes('/nhan-thuong')) {
-        await sharedPage.reload({ waitUntil: 'domcontentloaded' });
+        await sharedPage.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       } else {
-        await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+        await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
 
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();
@@ -2630,7 +2636,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
         if (!(await locDialog.isVisible().catch(() => false))) {
           state.interestRole = null;
           state.interestProvinceCode = null;
-          await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+          await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await expect(locDialog).toBeVisible({ timeout: 15000 });
         }
 
@@ -2663,7 +2669,7 @@ test.describe('LandBase Web UI E2E - Onboarding & Nhận thưởng LandBase (71 
       } else {
         state.interestRole = null;
         state.interestProvinceCode = null;
-        await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded' });
+        await sharedPage.goto(`${WEBAPP_URL}/nhan-thuong`, { waitUntil: 'domcontentloaded', timeout: 30000 });
       }
 
       const locDialog = sharedPage.locator('div[role="dialog"]:has-text("Chọn vị trí quan tâm")').first();

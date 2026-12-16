@@ -34,27 +34,39 @@ export async function gotoAndSkipIf504(page: Page, url: string, options?: Parame
  * Checks if the onboarding tour overlay (driver.js) is visible and skips it by clicking the 'x' (close) button.
  */
 export async function skipOnboardingTour(page: Page) {
-  // Đóng đúng cách toàn bộ Driver.js tour (kể cả tour thứ 2 xuất hiện nối tiếp như "Bộ lọc tin rao vặt")
-  // KHÔNG dùng display:none trước khi đóng, vì làm vậy sẽ khiến Driver.js vẫn chạy ngầm và chặn sự kiện click của Popover!
-  for (let round = 0; round < 4; round++) {
-    const hasTour = await page.evaluate(() => {
-      const closeBtn = document.querySelector('.driver-popover-close-btn, button.driver-close-btn') as HTMLElement | null;
-      if (closeBtn) {
-        closeBtn.click();
-        return true;
-      }
-      return document.body.classList.contains('driver-active') || !!document.querySelector('.driver-overlay, .driver-popover');
-    }).catch(() => false);
+  // Đóng đúng cách toàn bộ Driver.js tour (kể cả tour thứ 2 xuất hiện nối tiếp như "Tìm kiếm" / "Bộ lọc tin rao vặt")
+  // Dùng Playwright click thật vào nút Close của Driver.js và chờ 700ms để bắt luôn tour kế tiếp nếu có.
+  const tourDialog = page
+    .locator('#driver-popover-content, .driver-popover, div[role="dialog"]')
+    .filter({ has: page.locator('button:has-text("Tiếp theo"), button:has-text("Quay lại"), button:has-text("Hoàn thành"), button:has-text("Hoàn tất"), .driver-popover-close-btn') })
+    .first();
 
-    if (!hasTour) break;
+  for (let round = 0; round < 5; round++) {
+    const isTourVisible = await tourDialog.isVisible({ timeout: round === 0 ? 500 : 800 }).catch(() => false);
+    if (isTourVisible) {
+      const closeBtn = tourDialog.locator('.driver-popover-close-btn, button.driver-close-btn, button[aria-label="Close"], button[title="Close"], button:has-text("×")').first();
+      if (await closeBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+        await closeBtn.click({ force: true }).catch(() => {});
+      } else {
+        await page.keyboard.press('Escape').catch(() => {});
+      }
+      await page.waitForTimeout(700);
+      continue;
+    }
+
+    const stillActive = await page.evaluate(() =>
+      document.body.classList.contains('driver-active') || !!document.querySelector('.driver-overlay, .driver-popover, #driver-popover-content')
+    ).catch(() => false);
+    if (!stillActive) break;
+
     await page.keyboard.press('Escape').catch(() => {});
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
   }
 
   // Dọn sạch tàn dư DOM/class nếu tour còn sót lại sau khi đã hủy state JS
   await page.evaluate(() => {
     try {
-      document.querySelectorAll('.driver-overlay, .driver-popover').forEach((el) => el.remove());
+      document.querySelectorAll('.driver-overlay, .driver-popover, #driver-popover-content').forEach((el) => el.remove());
       document.body.classList.remove('driver-active', 'driver-fade');
     } catch {}
   }).catch(() => {});
@@ -68,6 +80,16 @@ export async function skipOnboardingTour(page: Page) {
       await locationModal.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
     } else {
       await page.keyboard.press('Escape').catch(() => {});
+    }
+  }
+
+  // Tự động đóng thanh Cookie consent ("LandBase sử dụng cookie...") để không che nút Hòm thư & các nút góc dưới
+  const cookieBanner = page.locator('div, section, footer, aside').filter({ hasText: /sử dụng cookie/i }).last();
+  if (await cookieBanner.isVisible({ timeout: 600 }).catch(() => false)) {
+    const cookieAcceptBtn = cookieBanner.getByRole('button', { name: /Đồng ý/i }).first();
+    if (await cookieAcceptBtn.isVisible({ timeout: 800 }).catch(() => false)) {
+      await cookieAcceptBtn.click({ force: true }).catch(() => {});
+      await page.waitForTimeout(300);
     }
   }
 }

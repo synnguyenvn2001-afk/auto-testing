@@ -85,16 +85,26 @@ async function closeSearchGuide(page: Page) {
 
 async function searchLocation(page: Page, location: LocationCase) {
   await page.goto(`${WEBAPP_URL}/ban-do`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
   await skipOnboardingTour(page);
   await clearOverlays(page);
   await closeSearchGuide(page);
 
   const searchInput = page.getByRole('textbox', { name: 'Địa chỉ/Tọa độ' });
-  await expect(searchInput).toBeVisible({ timeout: 10000 });
-  await searchInput.fill(location.searchText);
-  await searchInput.press('Enter');
-
   const suggestion = page.locator('#tour-map-search button').filter({ hasText: location.suggestionName }).first();
+  await expect(searchInput).toBeVisible({ timeout: 10000 });
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await skipOnboardingTour(page);
+    await searchInput.fill('');
+    await searchInput.fill(location.searchText);
+    await page.waitForTimeout(400);
+    await searchInput.press('Enter');
+    if (await suggestion.isVisible({ timeout: 10000 }).catch(() => false)) {
+      return suggestion;
+    }
+    await page.waitForTimeout(1000);
+  }
   await expect(suggestion).toBeVisible({ timeout: 15000 });
   return suggestion;
 }

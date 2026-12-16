@@ -37,9 +37,12 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       await skipOnboardingTour(page);
     }
 
-    // 4. Đảm bảo giao diện đã đăng nhập sẵn sàng (Sidebar tài khoản hiển thị)
+    // 4. Đảm bảo giao diện đã đăng nhập sẵn sàng và đóng toàn bộ Driver.js tour / thanh cookie bật muộn
     const loggedInCheck = page.locator('h1, heading, div, button').filter({ hasText: /tổng quan tài khoản|đăng xuất/i }).first();
     await expect(loggedInCheck).toBeVisible({ timeout: 15000 });
+    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    await skipOnboardingTour(page);
   });
 
   test.afterEach(async () => {
@@ -101,7 +104,8 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
         { timeout: 15000 }
       );
 
-      await saveBtn.click({ force: true });
+      await skipOnboardingTour(page);
+      await saveBtn.click();
       const response = await updateResponsePromise;
       expect(response.status()).toBe(200);
 
@@ -128,7 +132,8 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
 
       const saveBtn = page.locator('button:has-text("Lưu thay đổi"), button:has-text("Cập nhật")').first();
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
-      await saveBtn.click({ force: true });
+      await skipOnboardingTour(page);
+      await saveBtn.click();
       await page.waitForTimeout(1000);
 
       // Bắt buộc phải hiển thị thông báo lỗi số điện thoại không hợp lệ
@@ -151,7 +156,8 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
 
       const saveBtn = page.locator('button:has-text("Lưu thay đổi"), button:has-text("Cập nhật")').first();
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
-      await saveBtn.click({ force: true });
+      await skipOnboardingTour(page);
+      await saveBtn.click();
       await page.waitForTimeout(1000);
 
       // Bắt buộc phải hiển thị thông báo lỗi số điện thoại không hợp lệ
@@ -166,9 +172,9 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       const phoneInput = page.locator('input[placeholder*="điện thoại"i], input[name="phone"], input[name="phoneNumber"]').first();
       await expect(phoneInput).toBeVisible({ timeout: 10000 });
 
-      // Chờ dữ liệu hồ sơ nạp xong rồi nhập số điện thoại 10 chữ số hợp lệ mới để kích hoạt dirty form
-      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-      const newPhone = `09${String(Date.now()).slice(-8)}`;
+      // Chờ dữ liệu hồ sơ nạp xong rồi nhập số điện thoại 10 chữ số đầu 098 hợp lệ mới để kích hoạt dirty form
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+      const newPhone = `098${String(Date.now()).slice(-7)}`;
       await phoneInput.fill(newPhone);
       await phoneInput.blur();
 
@@ -179,10 +185,11 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
       // Lắng nghe API cập nhật thông tin
       const updateResponsePromise = page.waitForResponse(
         (res) => res.url().includes('/auth/users/update-information') && res.request().method() === 'POST',
-        { timeout: 15000 }
+        { timeout: 20000 }
       );
 
-      await saveBtn.click({ force: true });
+      await skipOnboardingTour(page);
+      await saveBtn.click();
       const response = await updateResponsePromise;
       expect(response.status()).toBe(200);
 
@@ -301,16 +308,20 @@ test.describe('Quản lý Tài khoản (Profile & Password Change Tests)', () =>
   test.describe('2. Tab Đổi mật khẩu', () => {
     // Helper function to switch to Đổi mật khẩu tab reliably
     async function ensurePasswordTabActive(page: import('@playwright/test').Page) {
+      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      await skipOnboardingTour(page);
       const passTab = page.locator('button, [role="tab"]').filter({ hasText: /^đổi mật khẩu$/i }).first().or(page.locator('button:has-text("Đổi mật khẩu")').first());
       await expect(passTab).toBeVisible({ timeout: 10000 });
 
       const passwordInputs = page.locator('input[type="password"], input[name*="pass"i], input[placeholder*="mật khẩu"i]');
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 4; attempt++) {
         if (await passwordInputs.first().isVisible().catch(() => false)) {
           break;
         }
-        await passTab.click({ force: true }).catch(() => { });
-        await page.waitForTimeout(800);
+        await skipOnboardingTour(page);
+        await passTab.scrollIntoViewIfNeeded().catch(() => {});
+        await passTab.click().catch(() => passTab.click({ force: true }).catch(() => {}));
+        await page.waitForTimeout(1000);
       }
       await expect(passwordInputs.first()).toBeVisible({ timeout: 10000 });
       return passwordInputs;

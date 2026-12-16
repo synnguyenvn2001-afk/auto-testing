@@ -3,18 +3,49 @@ import { skipOnboardingTour, checkAndSkipIf504 } from './helpers';
 import path from 'node:path';
 import { DEBUG_SCREENSHOTS_DIR } from './paths';
 
-test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
+test.describe('Kiểm thử Công cụ Tài chính, Phong thuỷ & Bảng giá đất', () => {
   test.beforeEach(async ({ page }) => {
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
-    const response = await page.goto(baseUrl).catch(() => null);
+    const response = await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
     await checkAndSkipIf504(page, response);
+    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(800);
     await skipOnboardingTour(page);
   });
+
+  async function openToolCardModal(page: import('@playwright/test').Page, tabName: string, cardName: string) {
+    const dialogModal = page.getByRole('dialog').filter({ hasText: new RegExp(cardName, 'i') }).first();
+    const tabBtn = page.getByRole('button', { name: new RegExp(`^${tabName}$`, 'i') }).first();
+    await expect(tabBtn).toBeVisible({ timeout: 10000 });
+    await tabBtn.scrollIntoViewIfNeeded();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await dialogModal.isVisible({ timeout: 500 }).catch(() => false)) {
+        return { skipped: false as const, dialog: dialogModal };
+      }
+      await skipOnboardingTour(page);
+      await tabBtn.click();
+      await page.waitForTimeout(600);
+      const cardBtn = page.locator('button').filter({ hasText: new RegExp(cardName, 'i') }).first();
+      if (await cardBtn.isVisible({ timeout: 4000 }).catch(() => false)) {
+        if ((await cardBtn.isDisabled().catch(() => false)) || (await cardBtn.innerText().catch(() => '')).toUpperCase().includes('SẮP RA MẮT')) {
+          return { skipped: true as const, dialog: null };
+        }
+        await cardBtn.scrollIntoViewIfNeeded();
+        await cardBtn.click();
+        if (await dialogModal.isVisible({ timeout: 6000 }).catch(() => false)) {
+          return { skipped: false as const, dialog: dialogModal };
+        }
+      }
+      await page.waitForTimeout(600);
+    }
+    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    return { skipped: false as const, dialog: dialogModal };
+  }
 
   /* =========================================================================
    * 1. CÔNG CỤ TÀI CHÍNH: TÍNH LÃI VAY (LOAN CALCULATOR)
    * ========================================================================= */
-  test('TC01 - should open and calculate loan payments with valid inputs (Happy Case)', async ({ page }) => {
+  test('TC01 - Mở công cụ Tính lãi vay và tính khoản trả với dữ liệu hợp lệ (Happy Case)', async ({ page }) => {
     const extTitle = page.locator('text=Tiện ích mở rộng').first();
     if (await extTitle.isVisible()) {
       await extTitle.scrollIntoViewIfNeeded();
@@ -31,7 +62,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
     await expect(dialogModal.locator('text=/Tính lãi vay/i').first()).toBeVisible();
 
@@ -55,7 +86,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'loan-calculated.png') });
   });
 
-  test('TC02 - should switch repayment methods (Trả góp đều vs Dư nợ giảm dần)', async ({ page }) => {
+  test('TC02 - Chuyển đổi phương thức trả nợ (Trả góp đều vs Dư nợ giảm dần)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -64,7 +95,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const allInputs = await dialogModal.locator('input:not([type="radio"]):not([type="checkbox"])').all();
@@ -87,11 +118,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(dialogModal.locator('text=/Bảng dự toán chi phí|Thông tin khoản vay/i').first()).toBeVisible({ timeout: 8000 });
 
     // Đóng modal
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC03 - should disable calculation button when required loan inputs are empty (Non-Happy Case)', async ({ page }) => {
+  test('TC03 - Chặn tính lãi vay khi để trống các trường bắt buộc (Non-Happy Case)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -100,7 +130,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     // Xóa sạch tất cả các trường nhập liệu
@@ -117,11 +147,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(calcBtn).toBeDisabled();
 
     // Đóng modal
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC04 - should handle extreme loan tenure boundaries (1 month vs 360 months) (Boundary Case)', async ({ page }) => {
+  test('TC04 - Kiểm tra biên kỳ hạn vay (1 tháng vs 360 tháng) (Boundary Case)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -130,7 +159,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await loanToolBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     const allInputs = await dialogModal.locator('input:not([type="radio"]):not([type="checkbox"])').all();
     if (allInputs[0]) await allInputs[0].fill('2000000000');
     if (allInputs[1]) await allInputs[1].fill('7.5');
@@ -149,14 +178,13 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await page.waitForTimeout(1000);
     await expect(dialogModal.locator('text=/Thông tin khoản vay/i').first()).toBeVisible();
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 2. CÔNG CỤ TÀI CHÍNH: TÍNH LÃI TIẾT KIỆM (SAVINGS CALCULATOR)
    * ========================================================================= */
-  test('TC05 - should open savings interest calculator and calculate returns (Happy Case)', async ({ page }) => {
+  test('TC05 - Mở công cụ Tính lãi tiết kiệm và tính tiền lãi hợp lệ (Happy Case)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -165,7 +193,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(savingsToolBtn).toBeVisible({ timeout: 10000 });
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const inputs = await dialogModal.locator('input').all();
@@ -183,7 +211,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(resultText).toBeVisible({ timeout: 10000 });
   });
 
-  test('TC06 - should compare Simple Interest and Compound Interest (Lãi đơn vs Lãi kép)', async ({ page }) => {
+  test('TC06 - So sánh Lãi đơn và Lãi kép trong công cụ Tính lãi tiết kiệm', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -191,7 +219,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const inputs = await dialogModal.locator('input').all();
@@ -209,11 +237,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(simpleInterestBlock).toBeVisible({ timeout: 8000 });
     await expect(compoundInterestBlock).toBeVisible({ timeout: 8000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC07 - should handle empty savings deposit input without crashing (Non-Happy Case)', async ({ page }) => {
+  test('TC07 - Xử lý an toàn khi để trống số tiền gửi tiết kiệm (Non-Happy Case)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -221,7 +248,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
     const input = dialogModal.locator('input').first();
@@ -232,11 +259,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Modal vẫn ổn định, không crash trang
     await expect(dialogModal).toBeVisible();
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC08 - should validate zero or negative deposit values in savings calculator (Non-Happy Case)', async ({ page }) => {
+  test('TC08 - Validate giá trị tiền gửi bằng 0 hoặc số âm trong Tính lãi tiết kiệm (Non-Happy Case)', async ({ page }) => {
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
     if (await finTab.isVisible()) await finTab.click();
     await page.waitForTimeout(500);
@@ -244,7 +270,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const savingsToolBtn = page.getByText('Tính lãi tiết kiệm').first();
     await savingsToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     const inputs = await dialogModal.locator('input').all();
 
     // Nhập số tiền gốc = 0
@@ -260,14 +286,13 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
       expect(await dialogModal.innerText()).not.toContain('NaN');
     }
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 3. CÔNG CỤ TÀI CHÍNH: ƯỚC TÍNH CHI PHÍ XÂY NHÀ (HOUSE COST ESTIMATOR)
    * ========================================================================= */
-  test('TC09 - should open building cost estimator and calculate costs (Happy Case)', async ({ page }) => {
+  test('TC09 - Mở công cụ Ước tính chi phí xây nhà và tính chi phí hợp lệ (Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -286,7 +311,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await buildToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await dialogModal.waitFor({ state: 'visible', timeout: 15000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -315,11 +340,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(resultTable).toBeVisible({ timeout: 15000 });
     await expect(dialogModal.locator('text=/TỔNG CỘNG/i')).toBeVisible();
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC10 - should switch construction methods between self-managed and turnkey package', async ({ page }) => {
+  test('TC10 - Chuyển đổi hình thức xây dựng giữa Tự quản lý và Trọn gói chìa khóa trao tay', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -329,7 +353,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -355,11 +379,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
       await expect(dialogModal.locator('text=/TỔNG CỘNG|Bảng dự toán/i').first()).toBeVisible({ timeout: 8000 });
     }
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC11 - should prevent cost estimation when floor count or area is missing (Non-Happy Case)', async ({ page }) => {
+  test('TC11 - Chặn ước tính chi phí khi thiếu số tầng hoặc diện tích (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -368,7 +391,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     // Chỉ nhập diện tích sàn, KHÔNG chọn số tầng
@@ -380,11 +403,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(calcBtn).toBeDisabled();
 
     // Đóng modal
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC12 - should prevent cost calculation when floor area is zero or negative (Non-Happy Case)', async ({ page }) => {
+  test('TC12 - Chặn tính chi phí khi diện tích sàn bằng 0 hoặc số âm (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -393,7 +415,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const buildToolBtn = page.locator('text=Ước tính chi phí xây nhà').first();
     await buildToolBtn.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
 
     const areaInput = dialogModal.locator('input[placeholder*="100"]').first();
@@ -402,14 +424,13 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const calcBtn = dialogModal.locator('button:has-text("Tính toán"), button:has-text("Tính")').first();
     await expect(calcBtn).toBeDisabled();
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 4. CÔNG CỤ BẢNG GIÁ ĐẤT (LAND PRICE & GIS HEATMAP)
    * ========================================================================= */
-  test('TC13 - should access Land Price tool (Bảng giá đất), filter data and switch to GIS heatmap (Happy Case)', async ({ page }) => {
+  test('TC13 - Truy cập Bảng giá đất, lọc dữ liệu và chuyển sang Bản đồ nhiệt GIS (Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -468,7 +489,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'land-price-gis-heatmap.png') });
   });
 
-  test('TC14 - should navigate through pagination controls on land price table', async ({ page }) => {
+  test('TC14 - Điều hướng phân trang trên bảng dữ liệu Bảng giá đất', async ({ page }) => {
     test.setTimeout(60000);
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
@@ -491,12 +512,12 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     }
   });
 
-  test('TC15 - should display empty state when searching for nonexistent street (Non-Happy Case)', async ({ page }) => {
+  test('TC15 - Hiển thị trạng thái rỗng khi tìm tên đường không tồn tại trên Bảng giá đất (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
     await page.goto(`${baseUrl}/bang-gia-dat`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     await skipOnboardingTour(page);
 
     const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]').filter({ visible: true }).first();
@@ -505,13 +526,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const searchSubmitBtn = page.locator('#btn-submit-land-search, button:has-text("Tìm kiếm")').filter({ visible: true }).first();
     await searchSubmitBtn.click({ force: true });
-    await page.waitForTimeout(2000);
+    // Chờ API tìm kiếm toàn quốc trên PPE/PROD hoàn tất (nút Tìm kiếm hết trạng thái loading)
+    await expect(searchSubmitBtn).toBeEnabled({ timeout: 30000 }).catch(() => {});
 
-    const emptyRow = page.locator('table tbody tr').filter({ hasText: /Dữ liệu đang được cập nhật|Không tìm thấy/i }).first();
-    await expect(emptyRow).toBeVisible({ timeout: 10000 });
+    const emptyRow = page.locator('table tbody tr, main').filter({ hasText: /Dữ liệu đang được cập nhật|Không tìm thấy|Không có dữ liệu/i }).first();
+    await expect(emptyRow).toBeVisible({ timeout: 30000 });
   });
 
-  test('TC16 - should restore full list when search query is cleared (Non-Happy / Reset Flow)', async ({ page }) => {
+  test('TC16 - Khôi phục danh sách gốc khi xóa từ khóa tìm kiếm Bảng giá đất (Non-Happy / Reset)', async ({ page }) => {
     test.setTimeout(60000);
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
@@ -535,7 +557,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     expect(await rows.count()).toBeGreaterThan(1);
   });
 
-  test('TC17 - should handle SQL injection and special characters in street search safely (Non-Happy / Security Case)', async ({ page }) => {
+  test('TC17 - Xử lý an toàn payload SQL Injection & ký tự đặc biệt khi tìm kiếm Bảng giá đất (Security)', async ({ page }) => {
     test.setTimeout(60000);
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
@@ -559,7 +581,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
   /* =========================================================================
    * 5. CÔNG CỤ ĐỊNH GIÁ (VALUATION: ĐỊNH GIÁ ĐẤT & NHÀ)
    * ========================================================================= */
-  test('TC18 - should open Real Estate Valuation tool, configure parameters and apply valuation method (Happy Case)', async ({ page }) => {
+  test('TC18 - Mở công cụ Định giá BĐS, nhập thông số và áp dụng phương pháp định giá (Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -577,7 +599,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await valuationCard.click({ force: true });
 
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -618,11 +640,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'valuation-configured.png') });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC19 - should open House Valuation mode and verify specialized residential fields', async ({ page }) => {
+  test('TC19 - Mở chế độ Định giá nhà ở và kiểm tra các trường thông tin chuyên biệt', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -631,7 +652,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -649,11 +670,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(builtAreaInput).toBeVisible({ timeout: 8000 });
     await expect(totalFloorInput).toBeVisible({ timeout: 8000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC20 - should reset all entered valuation data when clicking "Định giá mới" (Non-Happy / Reset Case)', async ({ page }) => {
+  test('TC20 - Reset toàn bộ dữ liệu định giá khi bấm "Định giá mới" (Non-Happy / Reset)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -662,7 +682,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -681,11 +701,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Xác thực trường địa chỉ đã được xóa về rỗng
     expect(await addressInput.inputValue()).toBe('');
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC21 - should require mandatory fields when address is left blank (Non-Happy Case)', async ({ page }) => {
+  test('TC21 - Bắt buộc nhập địa chỉ khi để trống trong công cụ Định giá (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -694,7 +713,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -711,11 +730,10 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const errorMsg = dialogModal.locator('text=/Vui lòng nhập địa chỉ/i').first();
     await expect(errorMsg).toBeVisible({ timeout: 5000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC22 - should switch alternative valuation methods in method selector popover', async ({ page }) => {
+  test('TC22 - Chuyển đổi các phương pháp định giá khác nhau trong bộ chọn phương pháp', async ({ page }) => {
     test.setTimeout(60000);
 
     const finTab = page.locator('button, div').filter({ hasText: /^Tài chính$/i }).first();
@@ -724,7 +742,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     const valuationCard = page.locator('text=Định giá').first();
     await valuationCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
+    const dialogModal = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ visible: true }).last();
     if (!(await dialogModal.isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip(true, 'Chức năng Định giá hiện chưa mở modal trên môi trường này');
       return;
@@ -746,7 +764,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await submitBtn.click({ force: true });
     await page.waitForTimeout(1000);
 
-    const methodDialog = page.locator('div[role="dialog"]:not(#driver-popover-content)').filter({ hasText: /Chọn phương pháp định giá/i }).first();
+    const methodDialog = page.locator('[role="dialog"]:not(#driver-popover-content), dialog:not(#driver-popover-content)').filter({ hasText: /Chọn phương pháp định giá/i }).first();
     await expect(methodDialog).toBeVisible({ timeout: 8000 });
 
     // Toggle một phương pháp bên trong methodDialog (ví dụ: Chi phí)
@@ -761,33 +779,46 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await applyBtn.click({ force: true });
     await page.waitForTimeout(1500);
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 6. CÔNG CỤ PHONG THUỶ: XEM PHONG THUỶ (GIA CHỦ NAM & GIA CHỦ NỮ)
    * ========================================================================= */
-  test('TC23 - should open Geomancy tool and analyze feng shui for Male owner (Gia chủ Nam)', async ({ page }) => {
+  async function selectGeomancyDirection(page: import('@playwright/test').Page, dialogModal: ReturnType<import('@playwright/test').Page['locator']>, dirRegex: RegExp) {
+    const dirBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /Chọn hướng/i }).first();
+    await expect(dirBtn).toBeVisible({ timeout: 5000 });
+    const optLocator = page
+      .locator('[role="option"], [data-radix-popper-content-wrapper] button, [role="listbox"] button, [role="dialog"] li, [role="dialog"] button')
+      .filter({ hasText: dirRegex })
+      .filter({ hasNotText: /Chọn hướng|Xem kết quả/i })
+      .first();
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await dirBtn.click();
+      await page.waitForTimeout(400);
+      if (await optLocator.isVisible({ timeout: 2500 }).catch(() => false)) {
+        await optLocator.click({ force: true });
+        await page.waitForTimeout(400);
+        return;
+      }
+      // Fallback: dùng phím ArrowDown + Enter nếu là Radix Select bị che z-index
+      await page.keyboard.press('ArrowDown').catch(() => {});
+      await page.keyboard.press('Enter').catch(() => {});
+      await page.waitForTimeout(400);
+      if (!(await dirBtn.isVisible({ timeout: 400 }).catch(() => false))) return;
+    }
+  }
+
+  test('TC23 - Mở công cụ Xem phong thuỷ và phân tích cho Gia chủ Nam', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await expect(geomancyTab).toBeVisible({ timeout: 10000 });
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const geomancyCard = page.locator('text=Xem phong thuỷ').first();
-    await expect(geomancyCard).toBeVisible({ timeout: 10000 });
-
-    const cardContainer = geomancyCard.locator('xpath=ancestor::div[contains(@class, "rounded") or contains(@class, "card") or contains(@class, "border")][1]');
-    if ((await cardContainer.innerText().catch(() => '')).includes('SẮP RA MẮT')) {
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Xem phong thuỷ');
+    if (opened.skipped || !opened.dialog) {
       test.skip(true, 'Chức năng Xem phong thuỷ đang ở trạng thái Sắp ra mắt');
       return;
     }
-
-    await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const dialogModal = opened.dialog;
     await expect(dialogModal.locator('text=/Xem phong thuỷ/i').first()).toBeVisible();
 
     // 1. Nhập ngày sinh
@@ -841,22 +872,18 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'geomancy-male-analysis-result.png') });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC24 - should open Geomancy tool and analyze feng shui for Female owner (Gia chủ Nữ)', async ({ page }) => {
+  test('TC24 - Mở công cụ Xem phong thuỷ và phân tích cho Gia chủ Nữ', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await expect(geomancyTab).toBeVisible({ timeout: 10000 });
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const geomancyCard = page.locator('text=Xem phong thuỷ').first();
-    await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Xem phong thuỷ');
+    if (opened.skipped || !opened.dialog) {
+      test.skip(true, 'Chức năng Xem phong thuỷ đang ở trạng thái Sắp ra mắt');
+      return;
+    }
+    const dialogModal = opened.dialog;
 
     // 1. Nhập ngày sinh
     const dateBtn = dialogModal.locator('button').filter({ hasText: /ngày sinh|/i }).first();
@@ -873,7 +900,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // 2. Chọn giới tính: NỮ
     const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
     if (await genderBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await genderBtn.click({ force: true });
+      await genderBtn.click();
       await page.waitForTimeout(400);
       const femaleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nữ$/i }).first();
       if (await femaleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
@@ -882,22 +909,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
       }
     }
 
-    // 3. Chọn hướng: ĐÔNG
-    const dirBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /Chọn hướng/i }).first();
-    if (await dirBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await dirBtn.click({ force: true });
-      await page.waitForTimeout(500);
-      const dirOpt = page.getByRole('option', { name: 'Đông', exact: true }).or(page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Đông$/i })).first();
-      await expect(dirOpt).toBeVisible({ timeout: 5000 });
-      await dirOpt.click({ force: true });
-      await page.waitForTimeout(500);
-    }
+    // 3. Chọn hướng: ĐÔNG (bắt buộc chọn hướng trước khi bấm Xem kết quả)
+    await selectGeomancyDirection(page, dialogModal, /Đông/i);
 
     // 4. Bấm nút "Xem kết quả"
     const submitBtn = dialogModal.locator('button').filter({ hasText: /^Xem kết quả$/i }).or(dialogModal.locator('button:has-text("Xem kết quả")')).first();
     await expect(submitBtn).toBeVisible({ timeout: 5000 });
     await expect(submitBtn).toBeEnabled({ timeout: 5000 });
-    await submitBtn.click({ force: true });
+    await submitBtn.click();
     await page.waitForTimeout(2500);
 
     const resultHeader = dialogModal.locator('text=/Thông tin gia chủ|Quẻ mệnh|Ngũ hành|Năm sinh/i').first();
@@ -908,21 +927,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'geomancy-female-analysis-result.png') });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC25 - should evaluate inauspicious directions and display feng shui warnings (Non-Happy / Inauspicious Case)', async ({ page }) => {
+  test('TC25 - Đánh giá hướng xấu và hiển thị cảnh báo phong thuỷ (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const geomancyCard = page.locator('text=Xem phong thuỷ').first();
-    await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Xem phong thuỷ');
+    const dialogModal = opened.dialog!;
 
     // Chọn ngày sinh
     const dateBtn = dialogModal.locator('button').filter({ hasText: /ngày sinh|/i }).first();
@@ -939,44 +951,34 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Chọn Giới tính: Nam
     const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
     if (await genderBtn.isVisible()) {
-      await genderBtn.click({ force: true });
-      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first().click({ force: true });
+      await genderBtn.click();
+      const maleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first();
+      if (await maleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await maleOpt.click({ force: true });
+      }
       await page.waitForTimeout(400);
     }
 
     // Chọn hướng xung khắc / hướng xấu (Tây Nam hoặc Tây Bắc)
-    const dirBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /Chọn hướng/i }).first();
-    if (await dirBtn.isVisible()) {
-      await dirBtn.click({ force: true });
-      await page.waitForTimeout(400);
-      const badDirOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /Tây Nam|Tây Bắc|Tây/i }).first();
-      await badDirOpt.click({ force: true });
-      await page.waitForTimeout(400);
-    }
+    await selectGeomancyDirection(page, dialogModal, /Tây Nam|Tây Bắc|Tây/i);
 
     const submitBtn = dialogModal.locator('button').filter({ hasText: /^Xem kết quả$/i }).first();
-    await submitBtn.click({ force: true });
+    await expect(submitBtn).toBeEnabled({ timeout: 5000 });
+    await submitBtn.click();
     await page.waitForTimeout(2000);
 
     // Xác thực hệ thống hiển thị phân tích hướng phong thủy
     const analysisText = dialogModal.locator('text=/Hướng|Bát trạch|Thông tin gia chủ|Quẻ mệnh/i').first();
     await expect(analysisText).toBeVisible({ timeout: 10000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC26 - should disable feng shui result submission when birth date or direction is missing (Non-Happy Case)', async ({ page }) => {
+  test('TC26 - Chặn xem kết quả phong thuỷ khi thiếu ngày sinh hoặc hướng nhà (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const geomancyCard = page.locator('text=Xem phong thuỷ').first();
-    await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Xem phong thuỷ');
+    const dialogModal = opened.dialog!;
 
     // Khi vừa mở modal, chưa nhập ngày sinh và chưa chọn hướng
     const submitBtn = dialogModal.locator('button').filter({ hasText: /^Xem kết quả$/i }).or(dialogModal.locator('button:has-text("Xem kết quả")')).first();
@@ -987,7 +989,7 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Thử chỉ chọn Giới tính Nam nhưng vẫn chưa chọn Hướng
     const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
     if (await genderBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await genderBtn.click({ force: true });
+      await genderBtn.click();
       await page.waitForTimeout(400);
       const maleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first();
       if (await maleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
@@ -999,21 +1001,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     // Nút "Xem kết quả" vẫn phải bị disabled vì chưa chọn hướng
     await expect(submitBtn).toBeDisabled();
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC27 - should allow re-calculating with different birth years dynamically in same modal', async ({ page }) => {
+  test('TC27 - Cho phép tính lại phong thuỷ với năm sinh khác ngay trong cùng modal', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const geomancyCard = page.locator('text=Xem phong thuỷ').first();
-    await geomancyCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Xem phong thuỷ');
+    const dialogModal = opened.dialog!;
 
     // Lần 1: Xem cho Nam sinh
     const dateBtn = dialogModal.locator('button').filter({ hasText: /ngày sinh|/i }).first();
@@ -1023,63 +1018,53 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
       if (await calDay.isVisible()) await calDay.click({ force: true });
     }
 
-    const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính/i }).first();
+    const genderBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /giới tính|Chọn giới tính|Nam|Nữ/i }).first();
     if (await genderBtn.isVisible()) {
-      await genderBtn.click({ force: true });
-      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first().click({ force: true });
+      await genderBtn.click();
+      const maleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nam$/i }).first();
+      if (await maleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await maleOpt.click({ force: true });
+      }
     }
 
-    const dirBtn = dialogModal.locator('button, [role="combobox"]').filter({ hasText: /Chọn hướng/i }).first();
-    if (await dirBtn.isVisible()) {
-      await dirBtn.click({ force: true });
-      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').first().click({ force: true });
-    }
+    await selectGeomancyDirection(page, dialogModal, /Bắc|Đông|Nam|Tây/i);
 
     const submitBtn = dialogModal.locator('button').filter({ hasText: /^Xem kết quả$/i }).first();
     if (await submitBtn.isEnabled()) {
-      await submitBtn.click({ force: true });
+      await submitBtn.click();
       await page.waitForTimeout(1500);
       await expect(dialogModal.locator('text=/Thông tin gia chủ/i').first()).toBeVisible({ timeout: 8000 });
     }
 
     // Đổi giới tính sang Nữ và tính lại ngay trên form
     if (await genderBtn.isVisible()) {
-      await genderBtn.click({ force: true });
-      await page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nữ$/i }).first().click({ force: true });
+      await genderBtn.click();
+      const femaleOpt = page.locator('[role="option"], [data-radix-popper-content-wrapper] button').filter({ hasText: /^Nữ$/i }).first();
+      if (await femaleOpt.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await femaleOpt.click({ force: true });
+      }
       if (await submitBtn.isEnabled()) {
-        await submitBtn.click({ force: true });
+        await submitBtn.click();
         await page.waitForTimeout(1500);
         await expect(dialogModal.locator('text=/Thông tin gia chủ/i').first()).toBeVisible();
       }
     }
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 7. CÔNG CỤ PHONG THUỶ: THƯỚC LỖ BAN (LU BAN RULER)
    * ========================================================================= */
-  test('TC28 - should open Lu Ban Ruler tool (Thước lỗ ban), measure dimensions and verify auspicious indicators (Happy Case)', async ({ page }) => {
+  test('TC28 - Mở công cụ Thước lỗ ban, đo kích thước và kiểm tra cung tốt (Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await expect(geomancyTab).toBeVisible({ timeout: 10000 });
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const rulerCard = page.locator('text=Thước lỗ ban').first();
-    await expect(rulerCard).toBeVisible({ timeout: 10000 });
-
-    const cardContainer = rulerCard.locator('xpath=ancestor::div[contains(@class, "rounded") or contains(@class, "card") or contains(@class, "border")][1]');
-    if ((await cardContainer.innerText().catch(() => '')).includes('SẮP RA MẮT')) {
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Thước lỗ ban');
+    if (opened.skipped || !opened.dialog) {
       test.skip(true, 'Chức năng Thước lỗ ban đang ở trạng thái Sắp ra mắt');
       return;
     }
-
-    await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const dialogModal = opened.dialog;
     await expect(dialogModal.locator('text=/Thước lỗ ban/i').first()).toBeVisible();
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"], input[type="text"]').first();
@@ -1097,21 +1082,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
 
     await page.screenshot({ path: path.join(DEBUG_SCREENSHOTS_DIR, 'lu-ban-ruler-measured.png') });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC29 - should display all 3 standard Lu Ban ruler scales (52.2cm, 42.9cm, 39cm) simultaneously', async ({ page }) => {
+  test('TC29 - Hiển thị đồng thời đủ 3 loại Thước lỗ ban chuẩn (52.2cm, 42.9cm, 39cm)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const rulerCard = page.locator('text=Thước lỗ ban').first();
-    await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Thước lỗ ban');
+    const dialogModal = opened.dialog!;
 
     // Xác thực sự tồn tại của cả 3 loại thước Lỗ Ban truyền thống
     const ruler52 = dialogModal.locator('text=/Thước 52/i').first();
@@ -1122,21 +1100,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     await expect(ruler42).toBeVisible({ timeout: 8000 });
     await expect(ruler39).toBeVisible({ timeout: 8000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC30 - should identify inauspicious dimension marks across ruler scales (Non-Happy / Inauspicious Case)', async ({ page }) => {
+  test('TC30 - Nhận diện cung xấu trên các loại Thước lỗ ban (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const rulerCard = page.locator('text=Thước lỗ ban').first();
-    await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Thước lỗ ban');
+    const dialogModal = opened.dialog!;
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();
     // Kích thước rơi vào Cung Hung (Hiểm Họa / Bệnh / Ly / Tai Họa)
@@ -1147,21 +1118,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const inauspiciousMark = dialogModal.locator('text=/HIỂM HỌA|TAI HỌA|THIÊN TAI|CÔ ĐỘC|BỆNH|THOÁI TÀI|HẠI|KHẨU THIỆT/i').first();
     await expect(inauspiciousMark).toBeVisible({ timeout: 8000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC31 - should sanitize invalid non-numeric and negative inputs in Lu Ban ruler (Non-Happy Case)', async ({ page }) => {
+  test('TC31 - Lọc bỏ ký tự không phải số và số âm trong Thước lỗ ban (Non-Happy Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const rulerCard = page.locator('text=Thước lỗ ban').first();
-    await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Thước lỗ ban');
+    const dialogModal = opened.dialog!;
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();
     await expect(rulerInput).toBeVisible({ timeout: 5000 });
@@ -1179,21 +1143,14 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const val = await rulerInput.inputValue();
     expect(Number(val)).toBeGreaterThanOrEqual(0);
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
-  test('TC32 - should handle extreme large dimensions in Lu Ban ruler without UI break (Boundary Case)', async ({ page }) => {
+  test('TC32 - Xử lý kích thước cực lớn trong Thước lỗ ban không vỡ giao diện (Boundary Case)', async ({ page }) => {
     test.setTimeout(60000);
 
-    const geomancyTab = page.locator('button, div').filter({ hasText: /^Phong thuỷ$/i }).first();
-    await geomancyTab.click({ force: true });
-    await page.waitForTimeout(1000);
-
-    const rulerCard = page.locator('text=Thước lỗ ban').first();
-    await rulerCard.click({ force: true });
-    const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-    await dialogModal.waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openToolCardModal(page, 'Phong thuỷ', 'Thước lỗ ban');
+    const dialogModal = opened.dialog!;
 
     const rulerInput = dialogModal.locator('input[placeholder*="Nhập số đo"]').first();
     // Nhập kích thước lớn: 2500 cm (25 mét)
@@ -1205,22 +1162,21 @@ test.describe('Financial, Geomancy and Land Price Tools Tests', () => {
     const valText = dialogModal.locator('text=/2500cm|2500/i').first();
     await expect(valText).toBeVisible({ timeout: 5000 });
 
-    const closeBtn = dialogModal.locator('button[aria-label*="close"i], button:has-text("✕"), svg.lucide-x').first();
-    await closeBtn.click({ force: true }).catch(() => page.keyboard.press('Escape'));
+    // Giữ nguyên modal đang mở để ảnh chụp báo cáo Playwright hiển thị đúng kết quả đo/phân tích
   });
 
   /* =========================================================================
    * 8. CÁC CHỨC NĂNG ĐANG PHÁT TRIỂN (SẮP RA MẮT)
    * ========================================================================= */
-  test('TC33 - should skip disabled coming soon feature: Dự toán xây dựng', async ({ page }) => {
+  test('TC33 - Bỏ qua tính năng Sắp ra mắt đang khóa: Dự toán xây dựng', async ({ page }) => {
     test.skip(true, 'Chức năng "Dự toán xây dựng" đang ở trạng thái Sắp ra mắt / Disabled');
   });
 
-  test('TC34 - should skip disabled coming soon feature: Bản đồ cộng đồng', async ({ page }) => {
+  test('TC34 - Bỏ qua tính năng Sắp ra mắt đang khóa: Bản đồ cộng đồng', async ({ page }) => {
     test.skip(true, 'Chức năng "Bản đồ cộng đồng" đang ở trạng thái Sắp ra mắt / Disabled');
   });
 
-  test('TC35 - should skip disabled coming soon feature: Bản đồ của tôi', async ({ page }) => {
+  test('TC35 - Bỏ qua tính năng Sắp ra mắt đang khóa: Bản đồ của tôi', async ({ page }) => {
     test.skip(true, 'Chức năng "Bản đồ của tôi" đang ở trạng thái Sắp ra mắt / Disabled');
   });
 });

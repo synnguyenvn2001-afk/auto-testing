@@ -9,22 +9,46 @@ test.describe('E2E Web UI - Chức năng Hòm thư LandBase theo API (/api/feedb
    * Helper mở popup Hòm thư LandBase một cách tin cậy
    */
   async function openFeedbackModal(page: Page) {
-    // 1. Chờ trang tải và đóng onboarding tour nếu có
+    // 1. Chờ hydration ổn định, đóng onboarding tour & thanh cookie consent ("LandBase sử dụng cookie...")
+    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
     await skipOnboardingTour(page);
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(600);
 
-    // 2. Kích hoạt mở popup Hòm thư thông qua DOM dispatch event để đảm bảo tương thích mọi trạng thái hover
-    await page.waitForSelector('a[href="#feedback"]', { state: 'attached', timeout: 15000 });
-    await page.evaluate(() => {
-      const el = document.querySelector('a[href="#feedback"]') as HTMLElement | null;
-      if (el) {
-        el.click();
+    // Đảm bảo thanh cookie consent đã đóng hoàn toàn (không che cụm nút góc dưới phải)
+    const cookieBanner = page.locator('div, section, footer, aside').filter({ hasText: /sử dụng cookie/i }).last();
+    if (await cookieBanner.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await cookieBanner.getByRole('button', { name: /Đồng ý/i }).first().click({ force: true }).catch(() => {});
+      await cookieBanner.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    }
+
+    // 2. Kích hoạt mở popup Hòm thư (mở nút nổi "Liên hệ với LandBase" rồi bấm "Hòm thư", có retry)
+    const dialog = page.locator('div[role="dialog"]:not(#driver-popover-content)').filter({ hasText: /Hòm thư LandBase/i }).first();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Nếu có nút nổi "Liên hệ với LandBase", bấm để mở cụm nút hỗ trợ
+      const fabBtn = page.getByRole('button', { name: /Liên hệ với LandBase/i }).first();
+      if (await fabBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+        await fabBtn.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(400);
       }
-    });
+
+      const mailLink = page.locator('a[href="#feedback"]').first();
+      if (await mailLink.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await mailLink.click({ force: true }).catch(() => {});
+      } else {
+        await page.evaluate(() => {
+          const el = document.querySelector('a[href="#feedback"]') as HTMLElement | null;
+          if (el) el.click();
+        });
+      }
+
+      if (await dialog.isVisible({ timeout: 4000 }).catch(() => false)) {
+        return dialog;
+      }
+      await page.waitForTimeout(800);
+    }
 
     // 3. Đợi modal Hòm thư hiển thị
-    const dialog = page.locator('div[role="dialog"]').filter({ hasText: /Hòm thư LandBase/i }).first();
-    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog).toBeVisible({ timeout: 10000 });
     return dialog;
   }
 

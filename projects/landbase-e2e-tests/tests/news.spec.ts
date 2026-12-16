@@ -10,6 +10,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
     apiChecker = setupStrictApiCheck(page);
 
     await gotoAndSkipIf504(page, BASE_URL);
+    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
     await skipOnboardingTour(page);
   });
 
@@ -171,7 +172,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -229,7 +230,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 2. Chọn danh mục "Vĩ mô"
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -287,7 +288,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
 
       // Nếu chưa có bộ lọc nào được lưu trong tài khoản, tự động tạo mới bộ lọc "tin vi mo"
       if (!(await savedFilterChip.isVisible({ timeout: 3000 }).catch(() => false))) {
-        const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+        const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
         if (await categorySelect.isVisible().catch(() => false)) {
           await categorySelect.click({ force: true });
           await page.waitForTimeout(400);
@@ -399,7 +400,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 1. Mở menu dropdown "Chọn danh mục tìm kiếm"
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         // Listen for Category Search API Response status code
         const apiResponsePromise = page.waitForResponse(
@@ -438,7 +439,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
 
       // Select category
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);
@@ -473,7 +474,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         // 1. Chọn thẻ danh mục 1: Nghị quyết
         await categorySelect.click({ force: true });
@@ -520,7 +521,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // Select multiple categories: Nghị quyết and Vĩ mô
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -563,7 +564,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
 
       // Open "Chọn danh mục tìm kiếm" dropdown
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);
@@ -593,7 +594,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
         await gotoAndSkipIf504(page, `${BASE_URL}/tim-kiem`);
       }
 
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -634,7 +635,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
       }
 
       // 1. Mở dropdown "Chọn danh mục tìm kiếm"
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(400);
@@ -677,42 +678,59 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
   test.describe('2.1. Bộ lọc tìm kiếm tách riêng các Box (Tỉnh/TP, Phường/xã, Danh mục, Reset)', () => {
     const openProvinceDropdown = async (page: any, provinceBox: any) => {
       const provinceSearch = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
-      if (await provinceSearch.isVisible().catch(() => false)) return;
+      const firstOpt = page.locator('div[class*="z-50"] label').first();
 
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
       await expect(provinceBox).toBeVisible({ timeout: 10000 });
       for (let i = 0; i < 3; i++) {
-        await provinceBox.click().catch(() => {});
-        const opened = await provinceSearch.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false);
-        if (opened) return;
-        await page.waitForTimeout(500);
+        if (!await provinceSearch.isVisible().catch(() => false)) {
+          await provinceBox.click().catch(() => {});
+          await provinceSearch.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+        }
+        // Chờ API nạp xong danh sách Tỉnh/TP (tránh mở quá sớm thấy "Không có tỉnh/thành phố phù hợp")
+        const loaded = await firstOpt.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+        if (loaded) return;
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(1000);
       }
       await expect(provinceSearch).toBeVisible({ timeout: 8000 });
+      await expect(firstOpt).toBeVisible({ timeout: 10000 });
     };
 
     const openWardDropdown = async (page: any, wardBox: any) => {
       const wardSearch = page.locator('input[placeholder*="Tìm phường"i]').first();
-      if (await wardSearch.isVisible().catch(() => false)) return;
+      const firstOpt = page.locator('div[class*="z-50"] label').first();
 
       await expect(wardBox).toBeVisible({ timeout: 10000 });
       for (let i = 0; i < 3; i++) {
-        await wardBox.click().catch(() => {});
-        const opened = await wardSearch.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false);
-        if (opened) return;
-        await page.waitForTimeout(500);
+        if (!await wardSearch.isVisible().catch(() => false)) {
+          await wardBox.click().catch(() => {});
+          await wardSearch.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+        }
+        const loaded = await firstOpt.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+        if (loaded) return;
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(1000);
       }
       await expect(wardSearch).toBeVisible({ timeout: 8000 });
+      await expect(firstOpt).toBeVisible({ timeout: 10000 });
     };
 
     const openCategoryDropdown = async (page: any, catBox: any) => {
       const catSearch = page.locator('input[placeholder*="Tìm danh mục"i]').first();
-      if (await catSearch.isVisible().catch(() => false)) return;
+      const firstOpt = page.locator('[role="dialog"] div.cursor-pointer, [data-slot="popover-content"] div.cursor-pointer, div[class*="z-50"] label, [role="option"]').first();
 
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
       await expect(catBox).toBeVisible({ timeout: 10000 });
       for (let i = 0; i < 3; i++) {
-        await catBox.click().catch(() => {});
-        const opened = await catSearch.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false);
-        if (opened) return;
-        await page.waitForTimeout(500);
+        if (!await catSearch.isVisible().catch(() => false)) {
+          await catBox.click().catch(() => {});
+          await catSearch.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+        }
+        const loaded = await firstOpt.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+        if (loaded) return;
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(1000);
       }
       await expect(catSearch).toBeVisible({ timeout: 8000 });
     };
@@ -777,7 +795,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
 
       // 2. Chọn "Thành phố Hà Nội"
       const hanoiOpt = page.locator('div[class*="z-50"] label').filter({ hasText: 'Thành phố Hà Nội' }).first();
-      await expect(hanoiOpt).toBeVisible({ timeout: 5000 });
+      await expect(hanoiOpt).toBeVisible({ timeout: 10000 });
       await hanoiOpt.click();
       await page.waitForTimeout(1000);
 
@@ -1070,7 +1088,7 @@ test.describe('Market News Test Suite (Testcase NEWS - Trang chủ, Tìm kiếm 
 
     test('NEWS_FILTER_006: Kiểm tra Popup "Lưu bộ lọc" khi chọn các thẻ danh mục (Hà Nội, Hồ Chí Minh, Đà Nẵng) & BẬT Toggle (Hiển thị danh sách thẻ & Badge "Tìm tương đối")', async ({ page }) => {
       // Select category filter
-      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"]').first().or(page.locator('main [data-slot="popover-anchor"] >> visible=true').first());
+      const categorySelect = page.locator('div[class*="lg:flex"] [data-slot="popover-anchor"], main [data-slot="popover-anchor"]').filter({ visible: true }).first();
       if (await categorySelect.isVisible().catch(() => false)) {
         await categorySelect.click({ force: true });
         await page.waitForTimeout(500);

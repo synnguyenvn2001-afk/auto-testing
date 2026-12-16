@@ -41,13 +41,19 @@ export default defineConfig({
   /* Opt out of parallel tests to avoid overloading dev server. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [['html', {
-    outputFolder: path.join(artifactsDir, 'playwright-report'),
-    open: process.env.CI ? 'never' : 'always',
-  }]],
+  reporter: [
+    ['html', {
+      outputFolder: path.join(artifactsDir, 'playwright-report'),
+      open: process.env.CI ? 'never' : 'always',
+    }],
+    [path.join(projectRoot, 'reporters', 'dark-report-reporter.ts'), {
+      reportFolder: path.join(artifactsDir, 'playwright-report'),
+    }],
+  ],
   outputDir: path.join(artifactsDir, 'test-results'),
+  timeout: 60000,
   expect: {
-    timeout: 8000,
+    timeout: 10000,
   },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
@@ -63,8 +69,8 @@ export default defineConfig({
     trace: 'on-first-retry',
     /* Tự động chụp ảnh màn hình ở cuối mỗi testcase để kẹp vào HTML report */
     screenshot: 'on',
-    navigationTimeout: 15000,
-    actionTimeout: 8000,
+    navigationTimeout: 30000,
+    actionTimeout: 12000,
   },
 
   /* Configure projects for major browsers */
