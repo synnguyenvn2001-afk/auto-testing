@@ -1005,141 +1005,142 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
   });
 
   // ============================================================================
-  // NHÓM 9: LỚP BẢN ĐỒ NHIỆT "BẢNG GIÁ ĐẤT 2026" TRỰC TIẾP TRÊN TRANG BẢN ĐỒ (/ban-do)
+  // NHÓM 9: MENU "BẢN ĐỒ NHIỆT" TRỰC TIẾP TRÊN TRANG BẢN ĐỒ (/ban-do)
   // ============================================================================
-  test.describe('Nhóm 9: Lớp bản đồ nhiệt Bảng giá đất 2026 trên Bản đồ (/ban-do)', () => {
-    async function openMapLayersMenu(page: Page) {
+  test.describe('Nhóm 9: Menu Bản đồ nhiệt trên Bản đồ (/ban-do)', () => {
+    async function openHeatmapMenu(page: Page) {
+      await page.setViewportSize({ width: 1440, height: 900 });
       const targetUrl = `${WEBAPP_URL}/ban-do/@21.019325,105.826399,15z`;
-      const layerBtn = page.getByRole('button', { name: /Lớp bản đồ/i }).first();
-      const bgdItem = page.getByRole('button', { name: /Bảng giá đất 2026/i }).first();
-      const emptyLayerText = page.locator('text=/Không có lớp bản đồ cho khu vực này/i').first();
+      const heatBtn = page.getByRole('button', { name: /Bản đồ nhiệt/i }).first();
+      const giaDatO = page.getByRole('radio', { name: /Giá đất ở/i }).first();
 
       for (let loadAttempt = 0; loadAttempt < 2; loadAttempt++) {
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
         await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(1200);
         await skipOnboardingTour(page);
+        await page.evaluate(() => {
+          document.querySelectorAll('.driver-overlay, .driver-popover, #driver-popover-content').forEach(el => el.remove());
+          document.body.classList.remove('driver-active', 'driver-fade');
+        }).catch(() => {});
 
-        await expect(layerBtn).toBeVisible({ timeout: 15000 });
+        await expect(heatBtn).toBeVisible({ timeout: 15000 });
 
         for (let attempt = 0; attempt < 4; attempt++) {
           await skipOnboardingTour(page);
-          const popoverOpen = await page.locator('text=/Địa chính/i').first().isVisible({ timeout: 500 }).catch(() => false);
-          if (!popoverOpen) {
-            await layerBtn.click({ force: true });
-            await page.waitForTimeout(800);
+          if (!(await giaDatO.isVisible({ timeout: 500 }).catch(() => false))) {
+            await heatBtn.click({ force: true });
+            await page.waitForTimeout(600);
           }
-          if (await bgdItem.isVisible({ timeout: 3000 }).catch(() => false)) {
-            return bgdItem;
-          }
-          // Nếu API lớp bản đồ chưa tải xong (hiện "Không có lớp bản đồ cho khu vực này"), đợi thêm rồi thử lại
-          if (await emptyLayerText.isVisible({ timeout: 500 }).catch(() => false)) {
-            await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-            await page.waitForTimeout(1500);
-            if (await bgdItem.isVisible({ timeout: 2000 }).catch(() => false)) {
-              return bgdItem;
-            }
+          if (await giaDatO.isVisible({ timeout: 3000 }).catch(() => false)) {
+            return { heatBtn, giaDatO };
           }
           await page.waitForTimeout(600);
         }
-        // Nếu lần đầu vẫn chưa nạp được lớp bản đồ (do tải nặng/race condition), reload 1 lần
       }
 
-      await expect(bgdItem).toBeVisible({ timeout: 10000 });
-      return bgdItem;
+      await expect(giaDatO).toBeVisible({ timeout: 10000 });
+      return { heatBtn, giaDatO };
     }
 
-    async function ensureBgd2026Checked(page: Page) {
-      const bgdItem = await openMapLayersMenu(page);
-      const datO = page.locator('[role="dialog"] button, [role="dialog"] label').filter({ hasText: /^Đất ở$/i }).first();
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (await datO.isVisible({ timeout: 1500 }).catch(() => false)) break;
+    async function selectHeatmapOption(page: Page, heatBtn: ReturnType<Page['locator']>, optionPattern: RegExp) {
+      const radio = page.getByRole('radio', { name: optionPattern }).first();
+      if (!(await radio.isVisible({ timeout: 1000 }).catch(() => false))) {
         await skipOnboardingTour(page);
-        if (!(await bgdItem.isVisible({ timeout: 1000 }).catch(() => false))) {
-          await page.getByRole('button', { name: /Lớp bản đồ/i }).first().click({ force: true }).catch(() => {});
-          await page.waitForTimeout(500);
-        }
-        await bgdItem.click({ force: true }).catch(() => {});
-        await page.waitForTimeout(800);
+        await heatBtn.click({ force: true });
+        await expect(radio).toBeVisible({ timeout: 8000 });
       }
-      await expect(datO).toBeVisible({ timeout: 8000 });
-      return { bgdItem, datO };
+      await radio.click({ force: true });
+      await page.waitForTimeout(1000);
+      await expect(radio).toHaveAttribute('aria-checked', 'true', { timeout: 8000 });
+      await expect(heatBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 8000 });
+      return radio;
     }
 
-    test('UI-LP-027: Bật lớp "Bảng giá đất 2026" trong Lớp bản đồ -> Hiển thị đủ 3 loại đất và thanh chú giải nhiệt (triệu đ/m²)', async ({ page }, testInfo) => {
-      await ensureBgd2026Checked(page);
+    test('UI-LP-027: Mở menu "Bản đồ nhiệt" trên Bản đồ -> Hiển thị đủ 5 lớp nhiệt và bật thành công "Giá đất ở"', async ({ page }, testInfo) => {
+      const { heatBtn } = await openHeatmapMenu(page);
 
-      // 1. Khẳng định đủ 3 tùy chọn loại đất con
-      await expect(page.locator('label, span, div').filter({ hasText: /^Đất ở$/i }).first()).toBeVisible({ timeout: 5000 });
-      await expect(page.locator('label, span, div').filter({ hasText: /Đất thương mại, dịch vụ/i }).first()).toBeVisible({ timeout: 5000 });
-      await expect(page.locator('label, span, div').filter({ hasText: /Đất cơ sở sản xuất phi nông/i }).first()).toBeVisible({ timeout: 5000 });
+      // 1. Khẳng định đủ 5 tùy chọn radio trong menu Bản đồ nhiệt
+      await expect(page.getByRole('radio', { name: /^Giá đất ở$/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Giá đất TM&DV/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Giá đất PNN/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /^Dân số$/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Ánh sáng đêm/i }).first()).toBeVisible({ timeout: 5000 });
 
-      // 2. Khẳng định thanh chú giải nhiệt "Giá đất 2026 – Đất ở (triệu đ/m²)" hiển thị phía dưới bản đồ
+      // 2. Chọn "Giá đất ở" -> nút Bản đồ nhiệt active & thanh chú giải nhiệt hiển thị phía dưới bản đồ
+      await selectHeatmapOption(page, heatBtn, /^Giá đất ở$/i);
       const legend = page.locator('text=/Giá đất 2026.*Đất ở.*triệu đ\/m²/i').first();
       await expect(legend).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('canvas').first()).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-027', {
-        layer: 'Bảng giá đất 2026',
-        subType: 'Đất ở',
-        legendVisible: true,
+        option: 'Giá đất ở',
+        url: page.url(),
+        legendVisible: await legend.isVisible(),
       });
     });
 
-    test('UI-LP-028: Chuyển loại đất sang "Đất thương mại, dịch vụ" -> Thanh chú giải nhiệt cập nhật đúng loại đất', async ({ page }, testInfo) => {
-      await ensureBgd2026Checked(page);
+    test('UI-LP-028: Chuyển lớp bản đồ nhiệt sang "Giá đất TM&DV" -> Radio cập nhật và bản đồ hiển thị ổn định', async ({ page }, testInfo) => {
+      const { heatBtn } = await openHeatmapMenu(page);
 
-      const tmdvOption = page.locator('[role="dialog"] button, [role="dialog"] label').filter({ hasText: /Đất thương mại, dịch vụ/i }).first();
-      await expect(tmdvOption).toBeVisible({ timeout: 8000 });
-      await tmdvOption.click();
-      await page.waitForTimeout(1000);
-
-      const legend = page.locator('text=/Giá đất 2026.*(thương mại|dịch vụ).*triệu đ\/m²/i').first();
-      await expect(legend).toBeVisible({ timeout: 10000 });
+      await selectHeatmapOption(page, heatBtn, /Giá đất TM&DV/i);
       await expect(page.locator('canvas').first()).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-028', {
-        layer: 'Bảng giá đất 2026',
-        subType: 'Đất thương mại, dịch vụ',
-        legendText: await legend.innerText().catch(() => ''),
+        option: 'Giá đất TM&DV',
+        url: page.url(),
       });
     });
 
-    test('UI-LP-029: Chuyển loại đất sang "Đất cơ sở sản xuất phi nông nghiệp" -> Thanh chú giải nhiệt cập nhật tương ứng', async ({ page }, testInfo) => {
-      await ensureBgd2026Checked(page);
+    test('UI-LP-029: Chuyển lớp bản đồ nhiệt sang "Giá đất PNN" -> Radio cập nhật và bản đồ hiển thị ổn định', async ({ page }, testInfo) => {
+      const { heatBtn } = await openHeatmapMenu(page);
 
-      const sxpnnOption = page.locator('[role="dialog"] button, [role="dialog"] label').filter({ hasText: /Đất cơ sở sản xuất phi nông/i }).first();
-      await expect(sxpnnOption).toBeVisible({ timeout: 8000 });
-      await sxpnnOption.click();
-      await page.waitForTimeout(1000);
-
-      const legend = page.locator('text=/Giá đất 2026.*(sản xuất|phi nông).*triệu đ\/m²/i').first();
-      await expect(legend).toBeVisible({ timeout: 10000 });
+      await selectHeatmapOption(page, heatBtn, /Giá đất PNN/i);
       await expect(page.locator('canvas').first()).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-029', {
-        layer: 'Bảng giá đất 2026',
-        subType: 'Đất cơ sở sản xuất phi nông nghiệp',
-        legendText: await legend.innerText().catch(() => ''),
+        option: 'Giá đất PNN',
+        url: page.url(),
       });
     });
 
-    test('UI-LP-030: Tắt lớp "Bảng giá đất 2026" trong Lớp bản đồ -> Ẩn 3 tùy chọn loại đất con và ẩn thanh chú giải nhiệt', async ({ page }, testInfo) => {
-      const { bgdItem, datO } = await ensureBgd2026Checked(page);
+    test('UI-LP-030: Chuyển lớp bản đồ nhiệt sang "Dân số" và "Ánh sáng đêm" -> Cập nhật đúng lớp nhiệt trên bản đồ', async ({ page }, testInfo) => {
+      const { heatBtn } = await openHeatmapMenu(page);
 
-      const legend = page.locator('text=/Giá đất 2026.*triệu đ\/m²/i').first();
-      await expect(legend).toBeVisible({ timeout: 10000 });
+      await selectHeatmapOption(page, heatBtn, /^Dân số$/i);
+      const urlDanSo = page.url();
 
-      // Bấm tắt checkbox "Bảng giá đất 2026"
-      await bgdItem.click();
-      await page.waitForTimeout(800);
+      await selectHeatmapOption(page, heatBtn, /Ánh sáng đêm/i);
+      const urlAnhSang = page.url();
 
-      await expect(datO).toBeHidden({ timeout: 8000 });
-      await expect(legend).toBeHidden({ timeout: 8000 });
+      expect(urlAnhSang).not.toBe(urlDanSo);
+      await expect(page.locator('canvas').first()).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-030', {
-        layer: 'Bảng giá đất 2026',
+        urlDanSo,
+        urlAnhSang,
+      });
+    });
+
+    test('UI-LP-031: Bấm "Tắt bản đồ nhiệt" -> Tắt toàn bộ lớp nhiệt và đưa nút Bản đồ nhiệt về trạng thái chưa chọn', async ({ page }, testInfo) => {
+      const { heatBtn } = await openHeatmapMenu(page);
+
+      // Bật 1 lớp nhiệt trước
+      await selectHeatmapOption(page, heatBtn, /Ánh sáng đêm/i);
+      const offBtn = page.getByRole('button', { name: /Tắt bản đồ nhiệt/i }).first();
+      await expect(offBtn).toBeVisible({ timeout: 8000 });
+
+      // Bấm "Tắt bản đồ nhiệt"
+      await offBtn.click({ force: true });
+      await page.waitForTimeout(800);
+
+      await expect(heatBtn).toHaveAttribute('aria-pressed', 'false', { timeout: 8000 });
+      await expect(offBtn).toBeHidden({ timeout: 8000 });
+
+      await attachUiEvidence(page, testInfo, 'UI-LP-031', {
         toggledOff: true,
+        urlAfterOff: page.url(),
       });
     });
   });

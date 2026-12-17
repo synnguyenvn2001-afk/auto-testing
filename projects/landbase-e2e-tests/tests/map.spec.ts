@@ -775,7 +775,7 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
 
     test('Kiểm tra nút chọn lớp bản đồ và tương tác click chuyển đổi các lớp bản đồ (Hiện trạng, QHSDD 2030, QH Chung 2030, QH Dự án)', async ({ page }) => {
       await skipOnboardingTour(page);
-      const mapLayersBtn = page.locator('#tour-map-layers button, button:has-text("Lớp bản đồ")').first();
+      const mapLayersBtn = page.locator('#tour-map-layers button, button:has-text("Bản đồ quy hoạch"), button:has-text("Lớp bản đồ")').first();
       await expect(mapLayersBtn).toBeVisible();
       await mapLayersBtn.click({ force: true });
       await page.waitForTimeout(500);
