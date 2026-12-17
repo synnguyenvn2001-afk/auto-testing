@@ -434,6 +434,7 @@ async function main() {
       cwd: projectRoot,
       env: {
         ...process.env,
+        PLAYWRIGHT_HTML_OPEN: 'never',
         TEST_ENV: selectedEnv.key,
         BASE_URL: selectedEnv.baseUrl,
         WEBAPP_BASE_URL: selectedEnv.webappUrl,
@@ -445,8 +446,17 @@ async function main() {
 
     child.on('exit', (code) => {
       console.log(`\n✨ Quá trình kiểm thử API hoàn tất với mã thoát: ${code}`);
-      console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report`);
-      console.log(`   (hoặc: npx playwright show-report projects/landbase-e2e-tests/artifacts/playwright-report)\n`);
+      const reportIndex = path.join(projectRoot, 'artifacts', 'playwright-report', 'index.html');
+      if (headedChoice !== '3' && !process.env.CI && fs.existsSync(reportIndex)) {
+        console.log('📊 Đang tự động mở báo cáo HTML trên trình duyệt...\n');
+        spawn('npx playwright show-report artifacts/playwright-report', {
+          stdio: 'inherit',
+          shell: true,
+          cwd: projectRoot,
+        });
+      } else {
+        console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report\n`);
+      }
     });
     return;
   }
@@ -519,6 +529,7 @@ async function main() {
     cwd: projectRoot,
     env: {
       ...process.env,
+      PLAYWRIGHT_HTML_OPEN: 'never',
       TEST_ENV: selectedEnv.key,
       BASE_URL: selectedEnv.baseUrl,
       WEBAPP_BASE_URL: selectedEnv.webappUrl,
@@ -530,8 +541,17 @@ async function main() {
 
   child.on('exit', (code) => {
     console.log(`\n✨ Quá trình kiểm thử Web hoàn tất với mã thoát: ${code}`);
-    console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report`);
-    console.log(`   (hoặc: npx playwright show-report projects/landbase-e2e-tests/artifacts/playwright-report)\n`);
+    const reportIndex = path.join(projectRoot, 'artifacts', 'playwright-report', 'index.html');
+    if (headedChoice !== '3' && !process.env.CI && fs.existsSync(reportIndex)) {
+      console.log('📊 Đang tự động mở báo cáo HTML trên trình duyệt...\n');
+      spawn('npx playwright show-report artifacts/playwright-report', {
+        stdio: 'inherit',
+        shell: true,
+        cwd: projectRoot,
+      });
+    } else {
+      console.log(`👉 Bạn có thể mở lại báo cáo HTML bất cứ lúc nào bằng lệnh: npm run report\n`);
+    }
   });
 }
 

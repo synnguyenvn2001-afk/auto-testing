@@ -44,12 +44,17 @@ test.describe('Authentication & Validation Tests (Testcase Auth Tài khoản)', 
     });
 
     test('AUTH_VAL_002: Kiểm tra validate Tên đăng nhập chứa ký tự đặc biệt hoặc khoảng trắng', async ({ page }) => {
+      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
       const loginTrigger = page.locator('#login-trigger-btn, button:has-text("Đăng nhập")').first();
-      await expect(loginTrigger).toBeVisible();
-      await loginTrigger.click({ force: true });
-
       const dialogModal = page.locator('div[role="dialog"]:not(#driver-popover-content)').first();
-      await expect(dialogModal).toBeVisible();
+      await expect(loginTrigger).toBeVisible({ timeout: 10000 });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await skipOnboardingTour(page);
+        await loginTrigger.click().catch(() => loginTrigger.click({ force: true }).catch(() => {}));
+        if (await dialogModal.isVisible({ timeout: 4000 }).catch(() => false)) break;
+        await page.waitForTimeout(800);
+      }
+      await expect(dialogModal).toBeVisible({ timeout: 10000 });
 
       const usernameInput = dialogModal.locator('input[placeholder*="tên đăng nhập"i], #login-username, input:not([type="password"])').first();
       await usernameInput.fill('user^78!');

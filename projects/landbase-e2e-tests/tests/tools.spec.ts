@@ -516,21 +516,27 @@ test.describe('Kiểm thử Công cụ Tài chính, Phong thuỷ & Bảng giá �
     test.setTimeout(60000);
 
     const baseUrl = process.env.BASE_URL || process.env.WEBAPP_URL || 'https://dev-webapp.laand.vn';
-    await page.goto(`${baseUrl}/bang-gia-dat`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-    await skipOnboardingTour(page);
-
     const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]').filter({ visible: true }).first();
+    const searchSubmitBtn = page.locator('#btn-submit-land-search, button:has-text("Tìm kiếm")').filter({ visible: true }).first();
+
+    for (let loadAttempt = 0; loadAttempt < 2; loadAttempt++) {
+      await page.goto(`${baseUrl}/bang-gia-dat`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      await skipOnboardingTour(page);
+      const ready = await expect(searchSubmitBtn).toBeEnabled({ timeout: 12000 }).then(() => true).catch(() => false);
+      if (ready) break;
+      await page.waitForTimeout(1500);
+    }
+
     await expect(searchInput).toBeVisible({ timeout: 10000 });
     await searchInput.fill('ĐườngKhôngTồnTại99999XYZ');
-
-    const searchSubmitBtn = page.locator('#btn-submit-land-search, button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-    await searchSubmitBtn.click({ force: true });
-    // Chờ API tìm kiếm toàn quốc trên PPE/PROD hoàn tất (nút Tìm kiếm hết trạng thái loading)
-    await expect(searchSubmitBtn).toBeEnabled({ timeout: 30000 }).catch(() => {});
+    await skipOnboardingTour(page);
+    await expect(searchSubmitBtn).toBeEnabled({ timeout: 15000 });
+    await searchSubmitBtn.click();
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
     const emptyRow = page.locator('table tbody tr, main').filter({ hasText: /Dữ liệu đang được cập nhật|Không tìm thấy|Không có dữ liệu/i }).first();
-    await expect(emptyRow).toBeVisible({ timeout: 30000 });
+    await expect(emptyRow).toBeVisible({ timeout: 25000 });
   });
 
   test('TC16 - Khôi phục danh sách gốc khi xóa từ khóa tìm kiếm Bảng giá đất (Non-Happy / Reset)', async ({ page }) => {

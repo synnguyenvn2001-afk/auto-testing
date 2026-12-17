@@ -101,8 +101,8 @@ test.describe('Kiểm thử Cẩm nang & Tài liệu BĐS (Handbook & Resources)
       await expect(page2Link).toBeVisible();
       for (let attempt = 0; attempt < 3; attempt++) {
         await skipOnboardingTour(page);
-        await page2Link.scrollIntoViewIfNeeded();
-        await page2Link.click();
+        await page2Link.scrollIntoViewIfNeeded().catch(() => {});
+        await page2Link.click({ force: true });
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
         const current = (await pagination.locator('a[aria-current="page"]').innerText().catch(() => '')).trim();
         if (current === '2') break;
@@ -110,15 +110,18 @@ test.describe('Kiểm thử Cẩm nang & Tài liệu BĐS (Handbook & Resources)
       }
 
       await expect(pagination.locator('a[aria-current="page"]')).toHaveText('2', { timeout: 10000 });
-      await page.waitForTimeout(800);
-      const firstTitlePage2 = (await page.locator('main a[href^="/cam-nang/"] h3, main a[href^="/cam-nang/"]').first().innerText()).trim();
-      expect(firstTitlePage2).not.toBe(firstTitlePage1);
+      await expect
+        .poll(
+          async () => (await page.locator('main a[href^="/cam-nang/"] h3, main a[href^="/cam-nang/"]').first().innerText().catch(() => '')).trim(),
+          { timeout: 10000 }
+        )
+        .not.toBe(firstTitlePage1);
 
       // Quay lại trang 1
       const page1Link = pagination.getByRole('link', { name: '1', exact: true });
       for (let attempt = 0; attempt < 3; attempt++) {
-        await page1Link.scrollIntoViewIfNeeded();
-        await page1Link.click();
+        await page1Link.scrollIntoViewIfNeeded().catch(() => {});
+        await page1Link.click({ force: true });
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
         const current = (await pagination.locator('a[aria-current="page"]').innerText().catch(() => '')).trim();
         if (current === '1') break;
@@ -243,9 +246,12 @@ test.describe('Kiểm thử Cẩm nang & Tài liệu BĐS (Handbook & Resources)
       }
 
       await expect(pagination.locator('a[aria-current="page"]')).toHaveText('2', { timeout: 10000 });
-      await page.waitForTimeout(800);
-      const firstDocPage2 = (await docCards.first().getAttribute('aria-label')) || (await docCards.first().innerText());
-      expect(firstDocPage2).not.toBe(firstDocPage1);
+      await expect
+        .poll(
+          async () => (await docCards.first().getAttribute('aria-label').catch(() => null)) || (await docCards.first().innerText().catch(() => '')),
+          { timeout: 10000 }
+        )
+        .not.toBe(firstDocPage1);
     });
 
     test('TL-004: Click vào thẻ Tài liệu chuyên gia -> Mở tab mới xem tài liệu trực tuyến (PDF / Docs Viewer)', async ({ context, page }) => {

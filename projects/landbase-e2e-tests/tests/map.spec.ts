@@ -329,7 +329,7 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
         await page.waitForTimeout(500);
       }
 
-      const provinceTrigger = page.locator('#tour-map-search div.cursor-pointer').filter({ has: page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }) }).first().or(page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first());
+      const provinceTrigger = page.locator('#tour-map-search div.cursor-pointer').filter({ has: page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }) }).first();
       await expect(provinceTrigger).toBeVisible({ timeout: 10000 });
       const searchInput = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -363,7 +363,7 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
     });
 
     test('Kiểm tra reset giá trị khi thay đổi Tỉnh/Thành phố', async ({ page }) => {
-      const provinceTrigger = page.locator('#tour-map-search div.cursor-pointer').filter({ has: page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }) }).first().or(page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first());
+      const provinceTrigger = page.locator('#tour-map-search div.cursor-pointer').filter({ has: page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }) }).first();
       await expect(provinceTrigger).toBeVisible({ timeout: 10000 });
       const searchInput = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -412,17 +412,17 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
       }
 
       // 2. Mở dropdown Tỉnh/thành phố -> chờ nạp danh sách -> chọn "Thành phố Hà Nội"
-      const provinceSpan = page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }).first();
-      await expect(provinceSpan).toBeVisible({ timeout: 10000 });
+      const provinceTrigger = page.locator('#tour-map-search div.cursor-pointer').filter({ has: page.locator('span').filter({ hasText: /^Tỉnh\/thành phố$/i }) }).first();
+      await expect(provinceTrigger).toBeVisible({ timeout: 10000 });
       const searchProvinceInput = page.locator('input[placeholder*="Tìm tỉnh"i]').first();
       const hanoiRadio = page.getByRole('radio', { name: /Thành phố Hà Nội/i }).first();
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 4; attempt++) {
         await skipOnboardingTour(page);
-        await provinceSpan.click({ force: true });
+        await provinceTrigger.click().catch(() => provinceTrigger.click({ force: true }).catch(() => {}));
         if (await searchProvinceInput.isVisible({ timeout: 3000 }).catch(() => false)) {
           await searchProvinceInput.fill('Hà Nội');
-          await page.waitForTimeout(500);
-          if (await hanoiRadio.isVisible({ timeout: 4000 }).catch(() => false)) break;
+          await page.waitForTimeout(600);
+          if (await hanoiRadio.isVisible({ timeout: 5000 }).catch(() => false)) break;
         }
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(1200);

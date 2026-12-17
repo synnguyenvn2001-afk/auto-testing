@@ -72,14 +72,16 @@ async function openLandPricePage(page: Page) {
     await page.waitForTimeout(800);
     await skipOnboardingTour(page);
 
-    // Đợi bảng dữ liệu tải xong (nút Tìm kiếm hết trạng thái loading/disabled).
+    // Đợi bảng dữ liệu tải xong (nút Tìm kiếm hết trạng thái loading/disabled và có dữ liệu thật trong bảng).
     // Nếu bị kẹt skeleton do API PPE phản hồi chậm/tạm lỗi, reload lại 1 lần để phục hồi.
     const ready = await expect(submitBtn).toBeEnabled({ timeout: 10000 }).then(() => true).catch(() => false);
-    if (ready) return pageHeader;
+    const hasRealRow = ready && await page.locator('table tbody tr').first().locator('text=/\\d/').first().isVisible({ timeout: 8000 }).catch(() => false);
+    if (hasRealRow) return pageHeader;
     await page.waitForTimeout(2000);
   }
 
   await expect(submitBtn).toBeEnabled({ timeout: 15000 }).catch(() => {});
+  await page.locator('table tbody tr').first().locator('text=/\\d/').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
   return pageHeader;
 }
 

@@ -187,11 +187,11 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
       const cityTrigger = page.locator('main button[data-slot="popover-trigger"]').filter({ hasText: /Hà Nội|Tỉnh|Thành phố/i }).locator('visible=true').first();
       await expect(cityTrigger).toBeVisible({ timeout: 15000 });
       if (!/Hà Nội/i.test(await cityTrigger.innerText())) {
-        const hanoiOpt = page.locator('[data-slot="popover-content"] [role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] button, [role="option"]').filter({ hasText: /Thành phố Hà Nội/i }).first();
-        for (let attempt = 0; attempt < 3; attempt++) {
+        const hanoiOpt = page.locator('[data-slot="popover-content"] [role="option"], [data-slot="popover-content"] label, [data-slot="popover-content"] button, [data-radix-popper-content-wrapper] [role="option"], [data-radix-popper-content-wrapper] label, [role="option"]').filter({ hasText: /Thành phố Hà Nội/i }).first();
+        for (let attempt = 0; attempt < 4; attempt++) {
           await skipOnboardingTour(page);
-          await cityTrigger.click({ force: true });
-          const citySearch = page.locator('[data-slot="popover-content"] input, input[placeholder*="Tìm"i]').first();
+          await cityTrigger.click().catch(() => cityTrigger.click({ force: true }).catch(() => {}));
+          const citySearch = page.locator('[data-slot="popover-content"] input, [data-radix-popper-content-wrapper] input, input[placeholder*="Tìm"i]').first();
           if (await citySearch.isVisible({ timeout: 3000 }).catch(() => false)) {
             await citySearch.fill('Hà Nội');
             await page.waitForTimeout(500);
@@ -501,8 +501,15 @@ test.describe('Classified Ads (Tin rao vặt) - Complete Testcase Suite (Tin rao
 
       const applyBtn = page.locator('button:has-text("Áp dụng"), button:has-text("áp dụng")').first();
       await expect(applyBtn).toBeVisible({ timeout: 5000 });
-      await applyBtn.click({ force: true });
+      await applyBtn.click().catch(() => applyBtn.click({ force: true }).catch(() => {}));
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(2000);
+      // Nếu popover giá vẫn mở do click đầu bị nuốt -> bấm Áp dụng thêm 1 lần
+      if (await applyBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await applyBtn.click({ force: true }).catch(() => {});
+        await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(2000);
+      }
 
       // Bắt buộc phải hiển thị thông báo empty state theo đúng giao diện (chờ đủ lâu cho API PROD trả kết quả lọc)
       const emptyStateText = page.locator('text=/Không có tin rao vặt phù hợp|Thử mở rộng khu vực|Không tìm thấy tin rao vặt/i').first();

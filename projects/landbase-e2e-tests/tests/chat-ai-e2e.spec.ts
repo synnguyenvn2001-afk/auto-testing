@@ -92,11 +92,12 @@ async function gotoChatReady(page: Page) {
 
 async function submitChatPrompt(page: Page, input: ReturnType<Page['locator']>, query: string) {
   await expect(input).toBeVisible({ timeout: 15000 });
+  await skipOnboardingTour(page);
   await input.fill(query);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(300);
   const sendBtn = page.locator('button[aria-label*="Gửi"i], button:has-text("Gửi câu hỏi")').first();
   if (await sendBtn.isVisible({ timeout: 1500 }).catch(() => false) && await sendBtn.isEnabled().catch(() => false)) {
-    await sendBtn.click();
+    await sendBtn.click({ force: true });
   } else {
     await input.press('Enter');
   }
@@ -217,18 +218,19 @@ test.describe('LandBase Web UI & API - Trợ lý AI Bất Động Sản (Chat AI
   // =========================================================================
 
   test('CHAT-UI-003 - Gửi câu hỏi từ Trang chủ, điều hướng mượt sang /chat-ai và kích hoạt API /api/chat', async ({ page }) => {
+    test.setTimeout(90000);
     await page.goto(WEBAPP_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(800);
     await skipOnboardingTour(page);
 
     const question = 'Hiển thị các bản đồ quanh Phường Đống Đa, Thành phố Hà Nội';
     const homeInput = page.locator('textarea').first();
 
-    // Nhập câu hỏi và nhấn Enter, đồng thời đón bắt API Chat phản hồi 200
-    await homeInput.fill(question);
-    const [chatResponse] = await Promise.all([
-      page.waitForResponse((res) => res.url().includes('/api/chat') && res.request().method() === 'POST', { timeout: 45000 }),
-      homeInput.press('Enter'),
-    ]);
+    // Nhập câu hỏi và bấm Gửi / Enter, đồng thời đón bắt API Chat phản hồi 200
+    const chatResponsePromise = page.waitForResponse((res) => res.url().includes('/api/chat') && res.request().method() === 'POST', { timeout: 60000 });
+    await submitChatPrompt(page, homeInput, question);
+    const chatResponse = await chatResponsePromise;
 
     // 1. Kiểm tra URL điều hướng sang /chat-ai
     await page.waitForURL('**/chat-ai**', { timeout: 20000 });
@@ -300,6 +302,7 @@ test.describe('LandBase Web UI & API - Trợ lý AI Bất Động Sản (Chat AI
   });
 
   test('CHAT-UI-005 - Tương tác click vào câu hỏi gợi ý liên quan (Suggested Questions)', async ({ page }) => {
+    test.setTimeout(90000);
     await gotoChatReady(page);
 
     const chatInput = page.locator('textarea').first();
@@ -308,13 +311,12 @@ test.describe('LandBase Web UI & API - Trợ lý AI Bất Động Sản (Chat AI
     // 1. Đón bắt API gợi ý /api/chat/suggested động từ máy chủ (không hardcode câu hỏi)
     const suggestedPromise = page.waitForResponse(
       (res) => res.url().includes('/api/chat/suggested') && res.status() === 200,
-      { timeout: 45000 }
+      { timeout: 60000 }
     );
 
     // 2. Gửi câu hỏi khởi đầu để kích hoạt gợi ý từ AI
     const initialQuery = 'Tiện ích gì ở Đống Đa?';
-    await chatInput.fill(initialQuery);
-    await chatInput.press('Enter');
+    await submitChatPrompt(page, chatInput, initialQuery);
 
     // Chờ API suggested trả về và lấy danh sách câu hỏi động
     const suggestedRes = await suggestedPromise;
