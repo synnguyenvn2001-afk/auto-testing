@@ -15,6 +15,3 @@ projects/landbase-e2e-tests/reports/
 **/.pytest_cache/
 **/.venv/
 *.py[cod]
-
-# Independent projects
-projects/fb-lead-radar/

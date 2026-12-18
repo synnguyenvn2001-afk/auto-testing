@@ -7,7 +7,6 @@ Repository được tổ chức theo mục đích để mã nguồn, dữ liệu
 ```text
 projects/
   landbase-e2e-tests/            Playwright + WebdriverIO cho web/mobile
-  fb-lead-radar/                 Dự án quét lead Facebook độc lập
 tools/
   facebook-redirect-checker/     Kiểm tra redirect URL Facebook
   landbase-news-source-counter/  Thống kê nguồn tin LandBase News
