@@ -2,7 +2,7 @@
 
 Repository được tổ chức theo mục đích để mã nguồn, dữ liệu và kết quả sinh ra không còn trộn ở thư mục gốc.
 
-## Cấu trúcd
+## Cấu trúc
 
 ```text
 projects/
