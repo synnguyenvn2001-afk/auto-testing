@@ -18,7 +18,19 @@ reports/
   audits/                        Báo cáo và script kiểm chứng
 ```
 
-`package.json` ở gốc là bộ lệnh dùng chung cho automation JavaScript. Cài dependencies một lần bằng `npm ci`.
+`package.json` ở gốc là bộ lệnh dùng chung cho automation JavaScript.
+
+## Cài đặt môi trường
+
+```powershell
+# 1. Cài dependencies Node.js và trình duyệt Playwright Chromium
+npm ci
+npx playwright install chromium
+
+# 2. (Tùy chọn) Cài dependencies Python cho các công cụ trong tools/
+py -3 -m pip install -r tools/facebook-redirect-checker/requirements.txt -r tools/location-enrichment-validator/requirements.txt
+py -3 -m playwright install chromium
+```
 
 ## Lệnh thường dùng
 
