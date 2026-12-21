@@ -65,34 +65,61 @@ async function openLandPricePage(page: Page) {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.goto(`${WEBAPP_URL}/bang-gia-dat`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
 
     // Đợi tiêu đề trang hiển thị rồi mới đóng toàn bộ tour hướng dẫn (Driver.js bật muộn) & thanh cookie
-    await expect(pageHeader).toBeVisible({ timeout: 15000 });
+    await expect(pageHeader).toBeVisible({ timeout: 20000 });
     await page.waitForTimeout(800);
     await skipOnboardingTour(page);
 
     // Đợi bảng dữ liệu tải xong (nút Tìm kiếm hết trạng thái loading/disabled và có dữ liệu thật trong bảng).
-    // Nếu bị kẹt skeleton do API PPE phản hồi chậm/tạm lỗi, reload lại 1 lần để phục hồi.
-    const ready = await expect(submitBtn).toBeEnabled({ timeout: 10000 }).then(() => true).catch(() => false);
-    const hasRealRow = ready && await page.locator('table tbody tr').first().locator('text=/\\d/').first().isVisible({ timeout: 8000 }).catch(() => false);
+    // Nếu bị kẹt skeleton do API phản hồi chậm/tạm lỗi, reload lại 1 lần để phục hồi.
+    const ready = await expect(submitBtn).toBeEnabled({ timeout: 15000 }).then(() => true).catch(() => false);
+    const hasRealRow = ready && await page.locator('table tbody tr').first().locator('text=/\\d/').first().isVisible({ timeout: 15000 }).catch(() => false);
     if (hasRealRow) return pageHeader;
     await page.waitForTimeout(2000);
   }
 
-  await expect(submitBtn).toBeEnabled({ timeout: 15000 }).catch(() => {});
-  await page.locator('table tbody tr').first().locator('text=/\\d/').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  await expect(submitBtn).toBeEnabled({ timeout: 20000 }).catch(() => {});
+  await page.locator('table tbody tr').first().locator('text=/\\d/').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   return pageHeader;
+}
+
+/**
+ * Bấm nút "Tìm kiếm" và đợi API tìm kiếm bảng giá đất hoàn tất + bảng cập nhật xong
+ */
+async function clickSearchAndWait(page: Page, timeout = 25000) {
+  const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
+  await skipOnboardingTour(page);
+  await expect(submitBtn).toBeVisible({ timeout: 15000 });
+  await expect(submitBtn).toBeEnabled({ timeout: 20000 });
+
+  const searchResPromise = page
+    .waitForResponse(
+      (res) =>
+        /land-assess-prices|bang-gia-dat|land-price/i.test(res.url()) &&
+        res.status() >= 200 &&
+        res.status() < 400,
+      { timeout }
+    )
+    .catch(() => null);
+
+  await submitBtn.click({ force: true });
+  await searchResPromise;
+  await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+  await expect(submitBtn).toBeEnabled({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  return submitBtn;
 }
 
 /**
  * Helper chọn một mục trong dropdown Radix Popover (Tỉnh/Thành phố, Phường/Xã, Loại đất)
  */
 async function selectDropdownOption(page: Page, ariaLabel: string, optionMatcher: string | RegExp) {
-  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
   const btn = page.locator(`button[aria-label="${ariaLabel}"]`).first();
-  await expect(btn).toBeVisible({ timeout: 10000 });
-  await expect(btn).toBeEnabled({ timeout: 10000 }).catch(() => {});
+  await expect(btn).toBeVisible({ timeout: 15000 });
+  await expect(btn).toBeEnabled({ timeout: 15000 });
 
   // Nếu ô đã tự động chọn đúng giá trị mong muốn (ví dụ GPS tự điền Thành phố Hà Nội) -> bỏ qua
   const currentText = (await btn.innerText().catch(() => '')).trim();
@@ -102,27 +129,33 @@ async function selectDropdownOption(page: Page, ariaLabel: string, optionMatcher
   if (alreadyMatched) return;
 
   const popover = page.locator('[data-radix-popper-content-wrapper], [data-slot="popover-content"], [role="listbox"]').last();
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     await skipOnboardingTour(page);
     await btn.click();
     await page.waitForTimeout(500);
 
+    // Nếu popover chưa mở sau lần click thường, thử click lại với force
+    if (!(await popover.isVisible({ timeout: 2000 }).catch(() => false))) {
+      await btn.click({ force: true });
+      await page.waitForTimeout(500);
+    }
+
     // Nếu popover có ô tìm kiếm thì gõ từ khóa để lọc nhanh (tránh phải cuộn hoặc chọn nhầm "Tất cả")
     const searchBox = popover.locator('input').first();
-    if (await searchBox.isVisible({ timeout: 800 }).catch(() => false)) {
+    if (await searchBox.isVisible({ timeout: 1200 }).catch(() => false)) {
       const kw = typeof optionMatcher === 'string'
         ? optionMatcher
         : optionMatcher.source.replace(/[\^$\\.*+?()[\]{}|]/g, ' ').trim().split(/\s+/).slice(-2).join(' ');
       if (kw) {
         await searchBox.fill(kw).catch(() => {});
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(500);
       }
     }
 
     const option = popover.locator('[role="option"], button, label').filter({ hasText: optionMatcher }).first();
-    if (await option.isVisible({ timeout: 4000 }).catch(() => false)) {
+    if (await option.isVisible({ timeout: 8000 }).catch(() => false)) {
       await option.click({ force: true });
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(700);
       return;
     }
     // Chờ API nạp danh sách rồi thử mở lại (KHÔNG fallback chọn nhầm "Tất cả")
@@ -135,6 +168,14 @@ async function selectDropdownOption(page: Page, ariaLabel: string, optionMatcher
 test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản đồ nhiệt GIS', () => {
   // Cấu hình mode: 'default' để 1 test fail không làm gián đoạn các test tiếp theo
   test.describe.configure({ mode: 'default' });
+
+  test.beforeEach(async ({ page }) => {
+    // Tự động đóng tour hướng dẫn Driver.js bất cứ khi nào nó bật trễ đè lên dropdown/nút bấm
+    const driverPopover = page.locator('#driver-popover-content, .driver-popover').first();
+    await page.addLocatorHandler(driverPopover, async () => {
+      await skipOnboardingTour(page);
+    });
+  });
 
   test.afterEach(async ({ page }) => {
     await clearOverlays(page);
@@ -389,25 +430,34 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-009: Bấm chuyển qua lại giữa các trang (Trang 1 -> Trang 2 -> Trang 1) phục hồi đúng dữ liệu ban đầu', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const firstRow = page.locator('table tbody tr').first();
-      await expect(firstRow).toBeVisible({ timeout: 10000 });
+      await expect(firstRow).toBeVisible({ timeout: 15000 });
+      await expect(firstRow.locator('text=/\\d/').first()).toBeVisible({ timeout: 15000 });
       const originalText = (await firstRow.innerText()).trim();
 
-      // Bấm sang trang 2
+      // Bấm sang trang 2 và chờ dữ liệu bảng thực sự đổi sang trang 2 (tránh đọc sớm khi API chưa trả về)
       const page2Btn = page.locator('nav a, nav button').filter({ hasText: /^2$/ }).first();
-      if (await page2Btn.isVisible({ timeout: 5000 }).catch(() => false)) {
+      if (await page2Btn.isVisible({ timeout: 8000 }).catch(() => false)) {
+        const page2Res = page
+          .waitForResponse((res) => /land-assess-prices|bang-gia-dat/i.test(res.url()) && res.status() < 400, { timeout: 20000 })
+          .catch(() => null);
         await page2Btn.click({ force: true });
-        await page.waitForTimeout(1500);
+        await page2Res;
+        await expect.poll(async () => (await firstRow.innerText().catch(() => '')).trim(), { timeout: 20000 }).not.toBe(originalText);
 
-        // Bấm quay lại trang 1
+        // Bấm quay lại trang 1 và chờ dữ liệu trang 1 khôi phục đầy đủ
         const page1Btn = page.locator('nav a, nav button').filter({ hasText: /^1$/ }).first();
-        await expect(page1Btn).toBeVisible({ timeout: 5000 });
+        await expect(page1Btn).toBeVisible({ timeout: 8000 });
+        const page1Res = page
+          .waitForResponse((res) => /land-assess-prices|bang-gia-dat/i.test(res.url()) && res.status() < 400, { timeout: 20000 })
+          .catch(() => null);
         await page1Btn.click({ force: true });
-        await page.waitForTimeout(1500);
+        await page1Res;
 
-        // Khẳng định dữ liệu trang 1 được khôi phục nguyên vẹn
+        await expect.poll(async () => (await firstRow.innerText().catch(() => '')).trim(), { timeout: 20000 }).toBe(originalText);
         const restoredText = (await firstRow.innerText()).trim();
 
         await attachUiEvidence(page, testInfo, 'UI-LP-009', {
@@ -426,6 +476,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
   test.describe('Nhóm 3: Bộ lọc & Tìm kiếm giá đất', () => {
 
     test('UI-LP-010: Tìm kiếm theo tên đường hợp lệ (ví dụ: "Âu Cơ") trả về danh sách kết quả khớp chính xác từ khóa', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]:visible').first();
@@ -434,22 +485,14 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
       // Nhập từ khóa tên đường phổ biến có trong dữ liệu
       const keyword = 'Âu Cơ';
       await searchInput.fill(keyword);
+      await clickSearchAndWait(page);
 
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-      await skipOnboardingTour(page);
-      await expect(submitBtn).toBeEnabled({ timeout: 15000 });
-      await submitBtn.click({ force: true });
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1500);
-
-      // Kiểm tra các hàng kết quả trả về
+      // Kiểm tra các hàng kết quả trả về (chờ bảng cập nhật khớp từ khóa)
       const resultRows = page.locator('table tbody tr');
+      const matchedRow = resultRows.filter({ hasText: new RegExp(keyword, 'i') }).first();
+      await expect(matchedRow).toBeVisible({ timeout: 20000 });
       const rowCount = await resultRows.count();
       expect(rowCount).toBeGreaterThan(0);
-
-      // Khẳng định ít nhất 1 hàng hiển thị đúng tên đường đã tìm
-      const matchedRow = resultRows.filter({ hasText: new RegExp(keyword, 'i') }).first();
-      await expect(matchedRow).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-010', {
         searchKeyword: keyword,
@@ -459,21 +502,16 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-011: Tìm kiếm với tên đường không tồn tại hiển thị Empty State chuẩn UX', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]:visible').first();
       await searchInput.fill('ĐườngKhôngTồnTại99999XYZ');
-
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-      await skipOnboardingTour(page);
-      await expect(submitBtn).toBeEnabled({ timeout: 15000 });
-      await submitBtn.click({ force: true });
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1500);
+      await clickSearchAndWait(page);
 
       // Bảng hiển thị thông báo rỗng (Empty State)
       const emptyState = page.locator('table tbody, div').locator('text=/Không tìm thấy|Dữ liệu đang được cập nhật|Chưa có dữ liệu|Không có dữ liệu/i').first();
-      await expect(emptyState).toBeVisible({ timeout: 10000 });
+      await expect(emptyState).toBeVisible({ timeout: 20000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-011', {
         emptyStateMessage: (await emptyState.innerText()).trim(),
@@ -481,25 +519,23 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-012: Xóa trắng ô tìm kiếm và bấm lại "Tìm kiếm" -> Bảng dữ liệu tự động phục hồi danh sách gốc ban đầu', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]:visible').first();
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
 
       // 1. Tìm kiếm đường "Giang Văn Minh"
       await searchInput.fill('Giang Văn Minh');
-      await submitBtn.click({ force: true });
-      await page.waitForTimeout(1500);
+      await clickSearchAndWait(page);
 
       // 2. Xóa trắng ô tìm kiếm và bấm Tìm kiếm lại
       await searchInput.fill('');
-      await submitBtn.click({ force: true });
-      await page.waitForTimeout(2000);
+      await clickSearchAndWait(page);
 
       // Khẳng định danh sách đầy đủ ban đầu được khôi phục (>= 5 hàng)
       const rows = page.locator('table tbody tr');
+      await expect.poll(async () => await rows.count(), { timeout: 20000 }).toBeGreaterThanOrEqual(5);
       const rowCount = await rows.count();
-      expect(rowCount).toBeGreaterThanOrEqual(5);
 
       await attachUiEvidence(page, testInfo, 'UI-LP-012', {
         restoredRowCount: rowCount,
@@ -507,20 +543,19 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-013: Xử lý an toàn khi nhập ký tự đặc biệt, dấu ngoặc, SQL Injection & XSS payload vào ô tìm kiếm', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const searchInput = page.locator('input[placeholder*="Nhập phường/xã, tên đường"]:visible').first();
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
 
       // Payload kiểm thử bảo mật
       const securityPayload = "' OR 1=1 -- <script>alert('XSS')</script>";
       await searchInput.fill(securityPayload);
-      await submitBtn.click({ force: true });
-      await page.waitForTimeout(2000);
+      await clickSearchAndWait(page);
 
       // Kiểm tra hệ thống xử lý an toàn: Không bị lỗi sập trang (500), không bung alert và bảng vẫn hiển thị bình thường
       const table = page.locator('table').first();
-      await expect(table).toBeVisible({ timeout: 10000 });
+      await expect(table).toBeVisible({ timeout: 15000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-013', {
         payload: securityPayload,
@@ -674,26 +709,32 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
   test.describe('Nhóm 6: Bộ lọc chi tiết từng ô tìm kiếm (Tỉnh/TP, Phường/Xã, Loại đất)', () => {
 
     test('UI-LP-019: Chọn Tỉnh/Thành phố trong dropdown mở khóa và nạp danh sách Phường/Xã tương ứng', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       // Chọn Tỉnh Hà Nội
       await selectDropdownOption(page, 'Tỉnh / Thành phố', /Thành phố Hà Nội/i);
 
       const provinceBtn = page.locator('button[aria-label="Tỉnh / Thành phố"]').first();
-      await expect(provinceBtn).toHaveText(/Thành phố Hà Nội/i);
+      await expect(provinceBtn).toHaveText(/Thành phố Hà Nội/i, { timeout: 15000 });
 
       // Dropdown Phường/Xã được mở khóa
       const wardBtn = page.locator('button[aria-label="Phường / Xã"]').first();
-      expect(await wardBtn.isDisabled()).toBe(false);
+      await expect(wardBtn).toBeEnabled({ timeout: 15000 });
 
-      // Mở dropdown Phường/Xã và kiểm tra có danh sách options trực thuộc
-      await wardBtn.click({ force: true });
-      await page.waitForTimeout(600);
-
+      // Mở dropdown Phường/Xã và đợi danh sách options trực thuộc nạp xong
       const popover = page.locator('[data-radix-popper-content-wrapper]');
       const wardOptions = popover.locator('[role="option"]');
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await skipOnboardingTour(page);
+        await wardBtn.click({ force: true });
+        await page.waitForTimeout(600);
+        if ((await wardOptions.count()) > 1) break;
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(1000);
+      }
+      await expect.poll(async () => await wardOptions.count(), { timeout: 15000 }).toBeGreaterThan(1);
       const count = await wardOptions.count();
-      expect(count).toBeGreaterThan(1);
 
       await page.keyboard.press('Escape');
 
@@ -704,6 +745,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-020: Chọn một Phường/Xã cụ thể trong dropdown và bấm Tìm kiếm -> Bảng dữ liệu lọc chính xác', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       // 1. Chọn Hà Nội
@@ -711,33 +753,28 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
 
       // 2. Mở dropdown Phường/Xã (chờ mở khóa sau khi chọn Tỉnh) và chọn một xã/phường
       const wardBtn = page.locator('button[aria-label="Phường / Xã"]').first();
-      await expect(wardBtn).toBeEnabled({ timeout: 10000 });
+      await expect(wardBtn).toBeEnabled({ timeout: 15000 });
       const popover = page.locator('[data-radix-popper-content-wrapper]');
       const wardOption = popover.locator('[role="option"]').filter({ hasText: /Xã An Khánh|Phường Ba Đình|Phường|Xã/i }).first();
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 4; attempt++) {
         await skipOnboardingTour(page);
         await wardBtn.click();
-        await page.waitForTimeout(600);
-        if (await wardOption.isVisible({ timeout: 4000 }).catch(() => false)) break;
+        await page.waitForTimeout(700);
+        if (await wardOption.isVisible({ timeout: 6000 }).catch(() => false)) break;
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(1200);
       }
-      await expect(wardOption).toBeVisible({ timeout: 10000 });
+      await expect(wardOption).toBeVisible({ timeout: 15000 });
       const chosenWard = (await wardOption.innerText()).trim();
       await wardOption.click({ force: true });
       await page.waitForTimeout(600);
 
-      // 3. Bấm Tìm kiếm
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-      await skipOnboardingTour(page);
-      await expect(submitBtn).toBeEnabled({ timeout: 15000 });
-      await submitBtn.click({ force: true });
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1500);
+      // 3. Bấm Tìm kiếm và đợi API trả kết quả bảng hoàn tất
+      await clickSearchAndWait(page);
 
       const rows = page.locator('table tbody tr');
+      await expect.poll(async () => await rows.count(), { timeout: 20000 }).toBeGreaterThan(0);
       const rowCount = await rows.count();
-      expect(rowCount).toBeGreaterThan(0);
 
       await attachUiEvidence(page, testInfo, 'UI-LP-020', {
         chosenWard,
@@ -747,25 +784,20 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-021: Lọc theo Loại đất cụ thể -> Bảng dữ liệu chỉ hiển thị các bản ghi khớp Loại đất đã chọn', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       const targetCategory = 'Đất sản xuất, kinh doanh phi nông nghiệp';
       await selectDropdownOption(page, 'Loại đất', new RegExp(targetCategory, 'i'));
-
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-      await skipOnboardingTour(page);
-      await expect(submitBtn).toBeEnabled({ timeout: 15000 });
-      await submitBtn.click({ force: true });
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1500);
+      await clickSearchAndWait(page);
 
       const rows = page.locator('table tbody tr');
-      const rowCount = await rows.count();
-      expect(rowCount).toBeGreaterThan(0);
+      await expect.poll(async () => await rows.count(), { timeout: 20000 }).toBeGreaterThan(0);
 
-      // Khẳng định bản ghi trả về hiển thị đúng loại đất đã lọc
+      // Chờ hàng đầu tiên trong bảng thực sự cập nhật sang loại đất đã lọc (tránh đọc sớm dữ liệu cũ)
+      await expect(rows.first()).toContainText(targetCategory, { timeout: 20000 });
+      const rowCount = await rows.count();
       const firstRowText = await rows.first().innerText();
-      expect(firstRowText).toContain(targetCategory);
 
       await attachUiEvidence(page, testInfo, 'UI-LP-021', {
         selectedCategory: targetCategory,
@@ -775,6 +807,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-022: Kết hợp đa bộ lọc đồng thời (Tên đường + Tỉnh/TP + Loại đất) -> Dữ liệu trả về chuẩn xác', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       await openLandPricePage(page);
 
       // 1. Nhập tên đường
@@ -788,21 +821,15 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
       const targetCategory = 'Đất sản xuất, kinh doanh phi nông nghiệp';
       await selectDropdownOption(page, 'Loại đất', new RegExp(targetCategory, 'i'));
 
-      // 4. Bấm Tìm kiếm
-      const submitBtn = page.locator('aside button:has-text("Tìm kiếm"), button:has-text("Tìm kiếm")').filter({ visible: true }).first();
-      await skipOnboardingTour(page);
-      await expect(submitBtn).toBeEnabled({ timeout: 15000 });
-      await submitBtn.click({ force: true });
-      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1500);
+      // 4. Bấm Tìm kiếm và đợi API trả kết quả hoàn tất
+      await clickSearchAndWait(page);
 
       const rows = page.locator('table tbody tr');
+      await expect.poll(async () => await rows.count(), { timeout: 20000 }).toBeGreaterThan(0);
+      await expect(rows.first()).toContainText(/Âu Cơ/i, { timeout: 20000 });
+      await expect(rows.first()).toContainText(targetCategory, { timeout: 20000 });
       const rowCount = await rows.count();
-      expect(rowCount).toBeGreaterThan(0);
-
       const firstRow = await rows.first().innerText();
-      expect(firstRow).toMatch(/Âu Cơ/i);
-      expect(firstRow).toContain(targetCategory);
 
       await attachUiEvidence(page, testInfo, 'UI-LP-022', {
         keyword: 'Âu Cơ',
@@ -1026,21 +1053,22 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
         }).catch(() => {});
 
         await expect(heatBtn).toBeVisible({ timeout: 15000 });
+        await expect(heatBtn).toBeEnabled({ timeout: 10000 });
 
-        for (let attempt = 0; attempt < 4; attempt++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
           await skipOnboardingTour(page);
           if (!(await giaDatO.isVisible({ timeout: 500 }).catch(() => false))) {
-            await heatBtn.click({ force: true });
-            await page.waitForTimeout(600);
+            await heatBtn.click().catch(() => heatBtn.click({ force: true }).catch(() => {}));
+            await page.waitForTimeout(700);
           }
-          if (await giaDatO.isVisible({ timeout: 3000 }).catch(() => false)) {
+          if (await giaDatO.isVisible({ timeout: 4000 }).catch(() => false)) {
             return { heatBtn, giaDatO };
           }
-          await page.waitForTimeout(600);
+          await page.waitForTimeout(800);
         }
       }
 
-      await expect(giaDatO).toBeVisible({ timeout: 10000 });
+      await expect(giaDatO).toBeVisible({ timeout: 12000 });
       return { heatBtn, giaDatO };
     }
 
@@ -1048,30 +1076,31 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
       const radio = page.getByRole('radio', { name: optionPattern }).first();
       if (!(await radio.isVisible({ timeout: 1000 }).catch(() => false))) {
         await skipOnboardingTour(page);
-        await heatBtn.click({ force: true });
-        await expect(radio).toBeVisible({ timeout: 8000 });
+        await heatBtn.click().catch(() => heatBtn.click({ force: true }).catch(() => {}));
+        await expect(radio).toBeVisible({ timeout: 10000 });
       }
       await radio.click({ force: true });
       await page.waitForTimeout(1000);
-      await expect(radio).toHaveAttribute('aria-checked', 'true', { timeout: 8000 });
-      await expect(heatBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 8000 });
+      await expect(radio).toHaveAttribute('aria-checked', 'true', { timeout: 10000 });
+      await expect(heatBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
       return radio;
     }
 
     test('UI-LP-027: Mở menu "Bản đồ nhiệt" trên Bản đồ -> Hiển thị đủ 5 lớp nhiệt và bật thành công "Giá đất ở"', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       const { heatBtn } = await openHeatmapMenu(page);
 
       // 1. Khẳng định đủ 5 tùy chọn radio trong menu Bản đồ nhiệt
-      await expect(page.getByRole('radio', { name: /^Giá đất ở$/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Giá đất ở$/i }).first()).toBeVisible({ timeout: 5000 });
       await expect(page.getByRole('radio', { name: /Giá đất TM&DV/i }).first()).toBeVisible({ timeout: 5000 });
       await expect(page.getByRole('radio', { name: /Giá đất PNN/i }).first()).toBeVisible({ timeout: 5000 });
-      await expect(page.getByRole('radio', { name: /^Dân số$/i }).first()).toBeVisible({ timeout: 5000 });
-      await expect(page.getByRole('radio', { name: /Ánh sáng đêm/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Dân số$/i }).first()).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('radio', { name: /Ánh sáng về đêm|Ánh sáng đêm/i }).first()).toBeVisible({ timeout: 5000 });
 
       // 2. Chọn "Giá đất ở" -> nút Bản đồ nhiệt active & thanh chú giải nhiệt hiển thị phía dưới bản đồ
-      await selectHeatmapOption(page, heatBtn, /^Giá đất ở$/i);
+      await selectHeatmapOption(page, heatBtn, /Giá đất ở$/i);
       const legend = page.locator('text=/Giá đất 2026.*Đất ở.*triệu đ\/m²/i').first();
-      await expect(legend).toBeVisible({ timeout: 10000 });
+      await expect(legend).toBeVisible({ timeout: 12000 });
       await expect(page.locator('canvas').first()).toBeVisible({ timeout: 10000 });
 
       await attachUiEvidence(page, testInfo, 'UI-LP-027', {
@@ -1082,6 +1111,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-028: Chuyển lớp bản đồ nhiệt sang "Giá đất TM&DV" -> Radio cập nhật và bản đồ hiển thị ổn định', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       const { heatBtn } = await openHeatmapMenu(page);
 
       await selectHeatmapOption(page, heatBtn, /Giá đất TM&DV/i);
@@ -1094,6 +1124,7 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-029: Chuyển lớp bản đồ nhiệt sang "Giá đất PNN" -> Radio cập nhật và bản đồ hiển thị ổn định', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       const { heatBtn } = await openHeatmapMenu(page);
 
       await selectHeatmapOption(page, heatBtn, /Giá đất PNN/i);
@@ -1105,13 +1136,14 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
       });
     });
 
-    test('UI-LP-030: Chuyển lớp bản đồ nhiệt sang "Dân số" và "Ánh sáng đêm" -> Cập nhật đúng lớp nhiệt trên bản đồ', async ({ page }, testInfo) => {
+    test('UI-LP-030: Chuyển lớp bản đồ nhiệt sang "Dân số" và "Ánh sáng về đêm" -> Cập nhật đúng lớp nhiệt trên bản đồ', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       const { heatBtn } = await openHeatmapMenu(page);
 
-      await selectHeatmapOption(page, heatBtn, /^Dân số$/i);
+      await selectHeatmapOption(page, heatBtn, /Dân số$/i);
       const urlDanSo = page.url();
 
-      await selectHeatmapOption(page, heatBtn, /Ánh sáng đêm/i);
+      await selectHeatmapOption(page, heatBtn, /Ánh sáng về đêm|Ánh sáng đêm/i);
       const urlAnhSang = page.url();
 
       expect(urlAnhSang).not.toBe(urlDanSo);
@@ -1124,10 +1156,11 @@ test.describe('LandBase Web UI E2E – Chức năng Bảng giá đất & Bản �
     });
 
     test('UI-LP-031: Bấm "Tắt bản đồ nhiệt" -> Tắt toàn bộ lớp nhiệt và đưa nút Bản đồ nhiệt về trạng thái chưa chọn', async ({ page }, testInfo) => {
+      test.setTimeout(90000);
       const { heatBtn } = await openHeatmapMenu(page);
 
       // Bật 1 lớp nhiệt trước
-      await selectHeatmapOption(page, heatBtn, /Ánh sáng đêm/i);
+      await selectHeatmapOption(page, heatBtn, /Ánh sáng về đêm|Ánh sáng đêm/i);
       const offBtn = page.getByRole('button', { name: /Tắt bản đồ nhiệt/i }).first();
       await expect(offBtn).toBeVisible({ timeout: 8000 });
 

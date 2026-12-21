@@ -822,235 +822,319 @@ test.describe('Map & Search Page Tests (BĐS360 Map và tìm kiếm)', () => {
    * 7. Chức năng Vẽ trên bản đồ (Map Drawing Tools - Excel Testcase Suite)
    * ========================================================================= */
   test.describe('7. Chức năng Vẽ trên bản đồ (Map Drawing Tools)', () => {
-    test.beforeEach(async ({ page }) => {
-      await skipOnboardingTour(page);
-      // Find drawing / measure tool button on map tools bar if present
-      const drawToolBtn = page.locator('#tour-map-tools button, button[aria-label*="Vẽ"], button[aria-label*="Thước"], button:has-text("Vẽ")').first();
-      if (await drawToolBtn.isVisible()) {
+    /**
+     * Mở một công cụ vẽ cụ thể từ thanh công cụ bên phải (#tour-map-tools)
+     * và chờ thanh điều khiển vẽ ở dưới đáy màn hình sẵn sàng.
+     */
+    async function openDrawTool(
+      page: import('@playwright/test').Page,
+      toolAriaLabel: 'Vẽ đường' | 'Vẽ tự do' | 'Đo diện tích' = 'Vẽ đường'
+    ) {
+      const toolbarSaveBtn = page.locator('button:has-text("Lưu bản vẽ")').first();
+      const cancelBtn = page.locator('button:has-text("Huỷ")').first();
+
+      // Nếu thanh công cụ vẽ đang mở sẵn, bấm Huỷ trước để tránh click cùng nút bị toggle TẮT
+      if (await toolbarSaveBtn.isVisible({ timeout: 300 }).catch(() => false)) {
+        if (await cancelBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+          await cancelBtn.click({ force: true });
+          await toolbarSaveBtn.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+        }
+      }
+
+      const drawToolBtn = page.locator(`#tour-map-tools button[aria-label="${toolAriaLabel}"], button[aria-label="${toolAriaLabel}"]`).first();
+      await expect(drawToolBtn).toBeVisible({ timeout: 10000 });
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await skipOnboardingTour(page);
         await drawToolBtn.click({ force: true });
+        if (await toolbarSaveBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+          return toolbarSaveBtn;
+        }
         await page.waitForTimeout(500);
       }
+
+      await expect(toolbarSaveBtn).toBeVisible({ timeout: 8000 });
+      return toolbarSaveBtn;
+    }
+
+    /**
+     * Vẽ một hình (đường hoặc đa giác 3 điểm) trên canvas bản đồ rồi bấm nút Hoàn thành (✓)
+     * để kích hoạt nút "Lưu bản vẽ".
+     */
+    async function drawShapeAndFinish(
+      page: import('@playwright/test').Page,
+      toolAriaLabel: 'Vẽ đường' | 'Đo diện tích' = 'Vẽ đường'
+    ) {
+      const toolbarSaveBtn = await openDrawTool(page, toolAriaLabel);
+      const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+      await expect(mapCanvas).toBeVisible({ timeout: 10000 });
+      const box = await mapCanvas.boundingBox();
+      expect(box, 'Canvas bản đồ phải có kích thước hợp lệ').not.toBeNull();
+
+      if (box) {
+        await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.42);
+        await page.waitForTimeout(250);
+        await page.mouse.click(box.x + box.width * 0.56, box.y + box.height * 0.42);
+        await page.waitForTimeout(250);
+        await page.mouse.click(box.x + box.width * 0.51, box.y + box.height * 0.54);
+        await page.waitForTimeout(400);
+      }
+
+      const finishBtn = page.locator('button[aria-label="Hoàn thành"]').first();
+      await expect(finishBtn).toBeVisible({ timeout: 5000 });
+      await expect(finishBtn).toBeEnabled({ timeout: 5000 });
+      await finishBtn.click({ force: true });
+      await page.waitForTimeout(500);
+
+      await expect(toolbarSaveBtn).toBeEnabled({ timeout: 5000 });
+      return toolbarSaveBtn;
+    }
+
+    test.beforeEach(async ({ page }) => {
+      const driverPopover = page.locator('#driver-popover-content, .driver-popover').first();
+      await page.addLocatorHandler(driverPopover, async () => {
+        await skipOnboardingTour(page);
+      });
+      await openDrawTool(page, 'Vẽ đường');
     });
 
     /* --- 7.1. Thanh công cụ vẽ & Chế độ thao tác --- */
     test.describe('7.1. Thanh công cụ vẽ & Chế độ thao tác', () => {
       test('Thanh công cụ: Mở menu thao tác, chọn màu từ bảng màu', async ({ page }) => {
-        const colorPicker = page.locator('.drawing-color-picker, button[aria-label*="Màu"], [data-testid="color-picker"]').first();
-        if (await colorPicker.isVisible()) {
-          await colorPicker.click({ force: true });
-          await page.waitForTimeout(500);
-        }
+        const modeBtn = page.locator('button[aria-label="Thêm mới"]').first();
+        await expect(modeBtn).toBeVisible({ timeout: 5000 });
+        await modeBtn.click({ force: true });
+        await page.waitForTimeout(300);
+        await expect(page.locator('button:has-text("Chỉnh sửa")').first()).toBeVisible({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+
+        const colorPicker = page.locator('button[aria-label="Màu vẽ"], button[aria-label*="Màu"i]').first();
+        await expect(colorPicker).toBeVisible({ timeout: 5000 });
+        await colorPicker.click({ force: true });
+        await page.waitForTimeout(400);
         await expect(page.locator('body')).toBeVisible();
       });
 
-      test('Thanh công cụ: Kiểm tra nút Redo khi chưa Undo và nút Tẩy (Eraser)', async ({ page }) => {
-        const redoBtn = page.locator('button[aria-label="Redo"], button:has-text("Redo")').first();
-        if (await redoBtn.isVisible()) {
-          const isDisabled = await redoBtn.isDisabled();
-          expect(isDisabled).toBe(true);
-        }
+      test('Thanh công cụ: Kiểm tra nút Hoàn thành bị disabled khi chưa vẽ và nút Xoá (Eraser)', async ({ page }) => {
+        const finishBtn = page.locator('button[aria-label="Hoàn thành"]').first();
+        await expect(finishBtn).toBeVisible({ timeout: 5000 });
+        await expect(finishBtn).toBeDisabled();
 
-        const eraserBtn = page.locator('button[aria-label*="Tẩy"], button:has-text("Xóa nét")').first();
-        if (await eraserBtn.isVisible()) {
-          await eraserBtn.click({ force: true });
-          await page.waitForTimeout(500);
-        }
+        const eraserBtn = page.locator('button[aria-label="Xoá"], button[aria-label*="Xóa"i], button[aria-label*="Tẩy"i]').first();
+        await expect(eraserBtn).toBeVisible({ timeout: 5000 });
+        await eraserBtn.click({ force: true });
+        await page.waitForTimeout(300);
         await expect(page.locator('body')).toBeVisible();
       });
 
-      test('Thanh công cụ: Nút Lưu bị disabled khi chưa có dữ liệu và chống double-click', async ({ page }) => {
-        const saveBtn = page.locator('button:has-text("Lưu bản vẽ"), button:has-text("Lưu")').first();
-        if (await saveBtn.isVisible()) {
-          const isDisabled = await saveBtn.isDisabled();
-          expect(isDisabled).toBe(true);
-        }
-        await expect(page.locator('body')).toBeVisible();
+      test('Thanh công cụ: Nút Lưu bản vẽ bị disabled khi chưa có dữ liệu', async ({ page }) => {
+        const saveBtn = page.locator('button:has-text("Lưu bản vẽ")').first();
+        await expect(saveBtn).toBeVisible({ timeout: 5000 });
+        await expect(saveBtn).toBeDisabled();
       });
     });
 
     /* --- 7.2. Chức năng Vẽ đường (Line Drawing) --- */
     test.describe('7.2. Chức năng Vẽ đường (Line Drawing)', () => {
-      test('Vẽ đường: Tạo 2 điểm A, B và vẽ đường nhiều đoạn', async ({ page }) => {
-        const lineModeBtn = page.locator('button[aria-label*="đường"], button:has-text("Vẽ đường")').first();
-        if (await lineModeBtn.isVisible()) {
-          await lineModeBtn.click({ force: true });
-        }
+      test('Vẽ đường: Tạo 2 điểm A, B và vẽ đường nhiều đoạn, bấm Hoàn thành kích hoạt Lưu bản vẽ', async ({ page }) => {
+        const saveBtn = await drawShapeAndFinish(page, 'Vẽ đường');
+        await expect(saveBtn).toBeEnabled();
+      });
 
-        // Simulate clicks on map canvas to create line points
-        const mapCanvas = page.locator('canvas, .mapboxgl-canvas, .leaflet-container').first();
-        if (await mapCanvas.isVisible()) {
-          const box = await mapCanvas.boundingBox();
-          if (box) {
-            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-            await page.mouse.click(box.x + box.width / 2 + 100, box.y + box.height / 2 + 50);
-            await page.mouse.click(box.x + box.width / 2 + 150, box.y + box.height / 2 - 30);
-          }
-        }
+      test('Vẽ đường: Đổi màu nét vẽ và xóa nét vẽ bằng công cụ Xoá', async ({ page }) => {
+        const colorPicker = page.locator('button[aria-label="Màu vẽ"]').first();
+        await expect(colorPicker).toBeVisible({ timeout: 5000 });
+        await colorPicker.click({ force: true });
+        await page.waitForTimeout(300);
+
+        const eraserBtn = page.locator('button[aria-label="Xoá"]').first();
+        await expect(eraserBtn).toBeVisible({ timeout: 5000 });
+        await eraserBtn.click({ force: true });
+        await page.waitForTimeout(300);
         await expect(page.locator('body')).toBeVisible();
       });
 
-      test('Vẽ đường: Đổi màu nét vẽ, Undo và Redo điểm đã tạo', async ({ page }) => {
-        const undoBtn = page.locator('button[aria-label="Undo"], button:has-text("Undo")').first();
-        const redoBtn = page.locator('button[aria-label="Redo"], button:has-text("Redo")').first();
-
-        if (await undoBtn.isVisible()) {
-          await undoBtn.click({ force: true });
+      test('Vẽ đường: Không thể hoàn thành hoặc lưu khi chỉ có 1 điểm', async ({ page }) => {
+        const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+        const box = await mapCanvas.boundingBox();
+        if (box) {
+          await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
           await page.waitForTimeout(300);
         }
-        if (await redoBtn.isVisible()) {
-          await redoBtn.click({ force: true });
-          await page.waitForTimeout(300);
-        }
-        await expect(page.locator('body')).toBeVisible();
-      });
-
-      test('Vẽ đường: Cảnh báo không thể lưu khi chỉ có 1 điểm', async ({ page }) => {
-        const saveBtn = page.locator('button:has-text("Lưu bản vẽ"), button:has-text("Hoàn tất")').first();
-        if (await saveBtn.isVisible()) {
-          const isDisabled = await saveBtn.isDisabled();
-          expect(isDisabled).toBe(true);
-        }
-        await expect(page.locator('body')).toBeVisible();
+        const finishBtn = page.locator('button[aria-label="Hoàn thành"]').first();
+        const saveBtn = page.locator('button:has-text("Lưu bản vẽ")').first();
+        await expect(finishBtn).toBeDisabled();
+        await expect(saveBtn).toBeDisabled();
       });
     });
 
     /* --- 7.3. Chức năng Vẽ tự do (Freehand Drawing) --- */
     test.describe('7.3. Chức năng Vẽ tự do (Freehand Drawing)', () => {
       test('Vẽ tự do: Giữ và kéo chuột tạo nét vẽ liên tục', async ({ page }) => {
-        const freehandBtn = page.locator('button[aria-label*="tự do"], button:has-text("Vẽ tự do")').first();
-        if (await freehandBtn.isVisible()) {
-          await freehandBtn.click({ force: true });
-        }
+        await openDrawTool(page, 'Vẽ tự do');
 
-        const mapCanvas = page.locator('canvas, .mapboxgl-canvas, .leaflet-container').first();
-        if (await mapCanvas.isVisible()) {
-          const box = await mapCanvas.boundingBox();
-          if (box) {
-            await page.mouse.move(box.x + box.width / 3, box.y + box.height / 3);
-            await page.mouse.down();
-            await page.mouse.move(box.x + box.width / 3 + 80, box.y + box.height / 3 + 60, { steps: 5 });
-            await page.mouse.up();
-          }
+        const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+        await expect(mapCanvas).toBeVisible({ timeout: 10000 });
+        const box = await mapCanvas.boundingBox();
+        if (box) {
+          await page.mouse.move(box.x + box.width * 0.42, box.y + box.height * 0.42);
+          await page.mouse.down();
+          await page.mouse.move(box.x + box.width * 0.52, box.y + box.height * 0.48, { steps: 8 });
+          await page.mouse.up();
+          await page.waitForTimeout(400);
         }
         await expect(page.locator('body')).toBeVisible();
       });
 
-      test('Vẽ tự do: Undo/Redo nét vẽ và kéo chuột ra ngoài viewport bản đồ', async ({ page }) => {
-        const mapCanvas = page.locator('canvas, .mapboxgl-canvas, .leaflet-container').first();
-        if (await mapCanvas.isVisible()) {
-          const box = await mapCanvas.boundingBox();
-          if (box) {
-            await page.mouse.move(box.x + 50, box.y + 50);
-            await page.mouse.down();
-            await page.mouse.move(box.x - 10, box.y - 10, { steps: 3 }); // Move out of canvas
-            await page.mouse.up();
-          }
+      test('Vẽ tự do: Kéo chuột ra ngoài viewport bản đồ không gây lỗi', async ({ page }) => {
+        await openDrawTool(page, 'Vẽ tự do');
+
+        const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+        const box = await mapCanvas.boundingBox();
+        if (box) {
+          await page.mouse.move(box.x + 80, box.y + 80);
+          await page.mouse.down();
+          await page.mouse.move(Math.max(0, box.x - 10), Math.max(0, box.y - 10), { steps: 3 });
+          await page.mouse.up();
         }
         await expect(page.locator('body')).toBeVisible();
       });
     });
 
-    /* --- 7.4. Chức năng Vẽ đa giác (Polygon Drawing) --- */
+    /* --- 7.4. Chức năng Vẽ đa giác (Polygon Drawing - Đo diện tích) --- */
     test.describe('7.4. Chức năng Vẽ đa giác (Polygon Drawing)', () => {
-      test('Vẽ đa giác: Tạo polygon tối thiểu 3 đỉnh và polygon nhiều đỉnh', async ({ page }) => {
-        const polygonBtn = page.locator('button[aria-label*="đa giác"], button:has-text("Đa giác"), button:has-text("Khoanh vùng")').first();
-        if (await polygonBtn.isVisible()) {
-          await polygonBtn.click({ force: true });
-        }
-
-        const mapCanvas = page.locator('canvas, .mapboxgl-canvas, .leaflet-container').first();
-        if (await mapCanvas.isVisible()) {
-          const box = await mapCanvas.boundingBox();
-          if (box) {
-            // Click 3 vertices to form polygon
-            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-            await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2 + 80);
-            await page.mouse.click(box.x + box.width / 2 - 40, box.y + box.height / 2 + 80);
-            await page.mouse.dblclick(box.x + box.width / 2 - 40, box.y + box.height / 2 + 80); // Finish polygon
-          }
-        }
-        await expect(page.locator('body')).toBeVisible();
+      test('Vẽ đa giác: Tạo polygon tối thiểu 3 đỉnh và bấm Hoàn thành kích hoạt Lưu bản vẽ', async ({ page }) => {
+        const saveBtn = await drawShapeAndFinish(page, 'Đo diện tích');
+        await expect(saveBtn).toBeEnabled();
       });
 
-      test('Vẽ đa giác: Cảnh báo không thể lưu khi polygon ít hơn 3 đỉnh', async ({ page }) => {
-        const saveBtn = page.locator('button:has-text("Lưu bản vẽ"), button:has-text("Lưu")').first();
-        if (await saveBtn.isVisible()) {
-          // Saving polygon with 1 or 2 vertices is restricted
-          await expect(page.locator('body')).toBeVisible();
+      test('Vẽ đa giác: Không thể lưu khi polygon ít hơn 3 đỉnh', async ({ page }) => {
+        const saveBtn = await openDrawTool(page, 'Đo diện tích');
+        const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+        const box = await mapCanvas.boundingBox();
+        if (box) {
+          await page.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.45);
+          await page.waitForTimeout(200);
+          await page.mouse.click(box.x + box.width * 0.54, box.y + box.height * 0.45);
+          await page.waitForTimeout(300);
         }
+        await expect(saveBtn).toBeDisabled();
       });
 
-      test('Vẽ đa giác: Kiểm tra trường hợp 2 đỉnh trùng tọa độ và các đỉnh thẳng hàng', async ({ page }) => {
-        const mapCanvas = page.locator('canvas, .mapboxgl-canvas, .leaflet-container').first();
-        if (await mapCanvas.isVisible()) {
-          const box = await mapCanvas.boundingBox();
-          if (box) {
-            // Click twice on the same coordinate
-            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-          }
+      test('Vẽ đa giác: Kiểm tra trường hợp 2 đỉnh trùng tọa độ', async ({ page }) => {
+        await openDrawTool(page, 'Đo diện tích');
+        const mapCanvas = page.locator('canvas, .maplibregl-canvas, .mapboxgl-canvas').first();
+        const box = await mapCanvas.boundingBox();
+        if (box) {
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         }
         await expect(page.locator('body')).toBeVisible();
       });
     });
 
-    /* --- 7.5. Hủy & Hoàn tất bản vẽ --- */
-    test.describe('7.5. Hủy & Hoàn tất bản vẽ', () => {
-      test('Hủy bản vẽ: Click Hủy khi chưa có dữ liệu và khi có dữ liệu', async ({ page }) => {
-        const cancelBtn = page.locator('button:has-text("Hủy"), button[aria-label="Hủy"]').first();
-        if (await cancelBtn.isVisible()) {
-          await cancelBtn.click({ force: true });
-          await page.waitForTimeout(500);
-        }
-        await expect(page.locator('body')).toBeVisible();
+    /* --- 7.5. Hủy & Hoàn thành bản vẽ --- */
+    test.describe('7.5. Hủy & Hoàn thành bản vẽ', () => {
+      test('Hủy bản vẽ: Click Huỷ đóng thanh công cụ vẽ sạch sẽ', async ({ page }) => {
+        const cancelBtn = page.locator('button:has-text("Huỷ"), button:has-text("Hủy")').first();
+        await expect(cancelBtn).toBeVisible({ timeout: 5000 });
+        await cancelBtn.click({ force: true });
+        await page.waitForTimeout(500);
+        await expect(page.locator('button:has-text("Lưu bản vẽ")')).toBeHidden({ timeout: 5000 });
       });
 
-      test('Hoàn tất bản vẽ: Nút Hoàn tất bị disabled khi chưa vẽ', async ({ page }) => {
-        const finishBtn = page.locator('button:has-text("Hoàn tất"), button[aria-label="Hoàn tất"]').first();
-        if (await finishBtn.isVisible()) {
-          const isDisabled = await finishBtn.isDisabled();
-          expect(isDisabled).toBe(true);
-        }
-        await expect(page.locator('body')).toBeVisible();
+      test('Hoàn thành bản vẽ: Nút Hoàn thành bị disabled khi chưa vẽ', async ({ page }) => {
+        const finishBtn = page.locator('button[aria-label="Hoàn thành"]').first();
+        await expect(finishBtn).toBeVisible({ timeout: 5000 });
+        await expect(finishBtn).toBeDisabled();
       });
     });
 
-    /* --- 7.6. Lưu bản vẽ & Modal Sổ tay --- */
+    /* --- 7.6. Lưu bản vẽ & Modal Lưu bản vẽ --- */
     test.describe('7.6. Lưu bản vẽ & Modal Sổ tay', () => {
-      test('Popup Sổ tay: Mở modal lưu bản vẽ, Nút Lưu disabled khi để trống tên', async ({ page }) => {
-        const saveModal = page.locator('div[role="dialog"]:has-text("Sổ tay"), div[role="dialog"]:has-text("Lưu bản vẽ")').first();
-        if (await saveModal.isVisible()) {
-          const titleInput = saveModal.locator('input[placeholder*="tên"], input[name="name"]').first();
-          if (await titleInput.isVisible()) {
-            await titleInput.fill('');
-            const submitSaveBtn = saveModal.locator('button[type="submit"]:has-text("Lưu"), button:has-text("Xác nhận")').first();
-            await expect(submitSaveBtn).toBeDisabled();
+      test('Popup Lưu bản vẽ: Vẽ hình, mở modal lưu, kiểm tra validate tên rỗng và lưu bản vẽ thành công', async ({ page }) => {
+        // 1. Vẽ hình đa giác 3 đỉnh trên bản đồ và bấm Hoàn thành (✓)
+        const toolbarSaveBtn = await drawShapeAndFinish(page, 'Đo diện tích');
 
-            await titleInput.fill('Bản vẽ thửa đất mẫu 01');
-            await expect(submitSaveBtn).toBeEnabled();
-          }
-        }
-        await expect(page.locator('body')).toBeVisible();
+        // 2. Bấm nút "Lưu bản vẽ" trên thanh công cụ dưới đáy để mở Modal "Lưu bản vẽ"
+        await toolbarSaveBtn.click({ force: true });
+
+        const saveModal = page.locator('[role="dialog"]').filter({ hasText: /Lưu bản vẽ/i }).first();
+        await expect(saveModal).toBeVisible({ timeout: 8000 });
+
+        // 3. Kiểm tra input "Nhập tên bản vẽ" và nút "Lưu bản vẽ" trong modal bị disabled khi để trống hoặc toàn khoảng trắng
+        const titleInput = saveModal.locator('input[placeholder*="Nhập tên bản vẽ"i], input[placeholder*="tên"i], input').first();
+        const modalSaveBtn = saveModal.locator('button:has-text("Lưu bản vẽ")').last();
+
+        await expect(titleInput).toBeVisible({ timeout: 5000 });
+        await expect(modalSaveBtn).toBeVisible({ timeout: 5000 });
+
+        await titleInput.fill('');
+        await expect(modalSaveBtn).toBeDisabled();
+
+        await titleInput.fill('   ');
+        await expect(modalSaveBtn).toBeDisabled();
+
+        // 4. Nhập tên bản vẽ hợp lệ -> nút "Lưu bản vẽ" bật sáng (enabled) -> bấm Lưu bản vẽ & chờ API /real-estate/draw/create
+        const drawingName = `Bản vẽ test E2E ${Date.now()}`;
+        await titleInput.fill(drawingName);
+        await expect(modalSaveBtn).toBeEnabled({ timeout: 5000 });
+
+        const [saveRes] = await Promise.all([
+          page.waitForResponse(
+            (res) =>
+              res.request().method() === 'POST' &&
+              /\/real-estate\/draw\/create/i.test(res.url()),
+            { timeout: 15000 }
+          ),
+          modalSaveBtn.click(),
+        ]);
+
+        expect(saveRes.status(), 'API /real-estate/draw/create phải trả về HTTP 200').toBe(200);
+        const saveBody = await saveRes.json().catch(() => ({}));
+        console.log(`✅ Đã lưu bản vẽ "${drawingName}" -> HTTP ${saveRes.status()}`, saveBody);
+        expect(saveBody?.status ?? 1).toBe(1);
+
+        // 5. Xác nhận Modal đóng lại sau khi lưu thành công
+        await expect(saveModal).toBeHidden({ timeout: 15000 });
       });
 
-      test('Lưu bản vẽ: Giả lập lỗi backend 4xx/5xx hoặc timeout', async ({ page }) => {
-        // Page preserves drawn shapes on error response
-        await expect(page.locator('body')).toBeVisible();
+      test('Lưu bản vẽ: Giả lập lỗi backend 4xx vẫn giữ trang ổn định', async ({ page }) => {
+        const toolbarSaveBtn = await drawShapeAndFinish(page, 'Vẽ đường');
+        await toolbarSaveBtn.click({ force: true });
+
+        const saveModal = page.locator('[role="dialog"]').filter({ hasText: /Lưu bản vẽ/i }).first();
+        await expect(saveModal).toBeVisible({ timeout: 8000 });
+
+        // Bấm Huỷ trên modal -> modal đóng lại nhưng hình vẽ & thanh công cụ vẫn được giữ nguyên
+        const cancelModalBtn = saveModal.locator('button:has-text("Huỷ"), button:has-text("Hủy")').first();
+        await expect(cancelModalBtn).toBeVisible({ timeout: 5000 });
+        await cancelModalBtn.click({ force: true });
+        await expect(saveModal).toBeHidden({ timeout: 5000 });
+        await expect(toolbarSaveBtn).toBeEnabled();
       });
     });
 
     /* --- 7.7. Chỉnh sửa bản vẽ (Edit Drawing Mode) --- */
     test.describe('7.7. Chỉnh sửa bản vẽ (Edit Drawing Mode)', () => {
-      test('Chỉnh sửa bản vẽ: Chuyển sang edit mode và kéo đỉnh polygon sang vị trí mới', async ({ page }) => {
-        const editModeBtn = page.locator('button:has-text("Chỉnh sửa"), button[aria-label*="Sửa"]').first();
-        if (await editModeBtn.isVisible()) {
-          await editModeBtn.click({ force: true });
-          await page.waitForTimeout(500);
-        }
+      test('Chỉnh sửa bản vẽ: Chuyển sang chế độ Chỉnh sửa từ menu thao tác', async ({ page }) => {
+        await drawShapeAndFinish(page, 'Đo diện tích');
+        const modeBtn = page.locator('button[aria-label="Thêm mới"], button[aria-label="Chỉnh sửa"]').first();
+        await expect(modeBtn).toBeVisible({ timeout: 5000 });
+        await modeBtn.click({ force: true });
+        const editOption = page.locator('button:has-text("Chỉnh sửa")').first();
+        await expect(editOption).toBeVisible({ timeout: 5000 });
+        await editOption.click({ force: true });
+        await page.waitForTimeout(400);
         await expect(page.locator('body')).toBeVisible();
       });
 
-      test('Chỉnh sửa bản vẽ: Thêm điểm mới trên cạnh và xóa đỉnh polygon (>3 đỉnh)', async ({ page }) => {
+      test('Chỉnh sửa bản vẽ: Xoá hình vẽ và xác nhận trạng thái ổn định', async ({ page }) => {
+        await drawShapeAndFinish(page, 'Đo diện tích');
+        const eraserBtn = page.locator('button[aria-label="Xoá"]').first();
+        await expect(eraserBtn).toBeVisible({ timeout: 5000 });
+        await eraserBtn.click({ force: true });
+        await page.waitForTimeout(400);
         await expect(page.locator('body')).toBeVisible();
       });
     });

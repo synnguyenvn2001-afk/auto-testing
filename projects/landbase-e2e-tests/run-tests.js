@@ -251,8 +251,13 @@ async function main() {
   }
 
   // =========================================================================
-  // CHỌN TÀI KHOẢN KIỂM THỬ (TEST ACCOUNT CHO DEV, PPE & DR)
+  // CHỌN TÀI KHOẢN KIỂM THỬ (TEST ACCOUNT CHO TẤT CẢ CÁC MÔI TRƯỜNG)
   // =========================================================================
+  const prodAccounts = [
+    { username: 'user', password: process.env.TEST_PASSWORD || 'Enao@1234', label: 'Tài khoản mặc định Production (user)' },
+    { username: 'usert1', password: 'Enao@123', label: 'Tài khoản test Production (usert1)' },
+  ];
+
   const devAccounts = [
     { username: 'usert1', password: 'Enao@123', label: 'Tài khoản chính (usert1)' },
     { username: 'usert2', password: 'Enao@123', label: 'Tài khoản phụ 2 (usert2)' },
@@ -261,38 +266,46 @@ async function main() {
     { username: 'usert5', password: 'Enao@123', label: 'Tài khoản phụ 5 (usert5)' },
   ];
 
+  const availableAccounts = selectedEnv.key === 'prod' ? prodAccounts : devAccounts;
+  const defaultPass = selectedEnv.key === 'prod' ? 'Enao@1234' : 'Enao@123';
+
   let cliUser = getArgVal('--user') || getArgVal('--username') || getArgVal('--account');
   if (cliUser) {
-    const matched = devAccounts.find((a) => a.username.toLowerCase() === cliUser.toLowerCase());
+    const matched = availableAccounts.find((a) => a.username.toLowerCase() === cliUser.toLowerCase());
     if (matched) {
       selectedEnv.username = matched.username;
-      selectedEnv.password = matched.password;
+      selectedEnv.password = getArgVal('--pass') || getArgVal('--password') || matched.password;
     } else {
       selectedEnv.username = cliUser;
-      selectedEnv.password = getArgVal('--pass') || getArgVal('--password') || 'Enao@123';
+      selectedEnv.password = getArgVal('--pass') || getArgVal('--password') || defaultPass;
     }
     console.log(`👤 Tài khoản từ tham số dòng lệnh: ${selectedEnv.username}\n`);
-  } else if (selectedEnv.key === 'dev' || selectedEnv.key === 'ppe' || selectedEnv.key === 'dr') {
+  } else {
     console.log(`--- CHỌN TÀI KHOẢN TEST ${selectedEnv.key.toUpperCase()} (ACCOUNT) ---`);
-    devAccounts.forEach((acc, idx) => {
+    availableAccounts.forEach((acc, idx) => {
       console.log(`  ${idx + 1}. 👤 ${acc.username} - ${acc.label}`);
     });
-    console.log(`  ${devAccounts.length + 1}. ✏️ Nhập tài khoản tùy chỉnh khác (Custom)`);
-    const accAns = await askQuestion(`\n👉 Nhập lựa chọn Tài khoản (1-${devAccounts.length + 1}) [Mặc định: 1 - usert1]: `);
+    console.log(`  ${availableAccounts.length + 1}. ✏️ Nhập tài khoản tùy chỉnh khác (Custom)`);
+    const defaultAcc = availableAccounts[0];
+    const accAns = await askQuestion(`\n👉 Nhập lựa chọn Tài khoản (1-${availableAccounts.length + 1}) [Mặc định: 1 - ${defaultAcc.username}]: `);
     const trimmed = accAns.trim();
-    if (trimmed === String(devAccounts.length + 1)) {
+    if (trimmed === String(availableAccounts.length + 1)) {
       const customUser = await askQuestion('👉 Nhập Username: ');
-      const customPass = await askQuestion('👉 Nhập Password [Mặc định: Enao@123]: ');
-      selectedEnv.username = customUser.trim() || 'usert1';
-      selectedEnv.password = customPass.trim() || 'Enao@123';
-    } else if (trimmed && devAccounts[parseInt(trimmed) - 1]) {
-      const chosen = devAccounts[parseInt(trimmed) - 1];
+      const customPass = await askQuestion(`👉 Nhập Password [Mặc định: ${defaultPass}]: `);
+      selectedEnv.username = customUser.trim() || defaultAcc.username;
+      selectedEnv.password = customPass.trim() || defaultPass;
+    } else if (/^\d+$/.test(trimmed) && availableAccounts[Number(trimmed) - 1]) {
+      const chosen = availableAccounts[Number(trimmed) - 1];
       selectedEnv.username = chosen.username;
       selectedEnv.password = chosen.password;
-    } else if (trimmed && devAccounts.find((a) => a.username.toLowerCase() === trimmed.toLowerCase())) {
-      const chosen = devAccounts.find((a) => a.username.toLowerCase() === trimmed.toLowerCase());
+    } else if (trimmed && availableAccounts.find((a) => a.username.toLowerCase() === trimmed.toLowerCase())) {
+      const chosen = availableAccounts.find((a) => a.username.toLowerCase() === trimmed.toLowerCase());
       selectedEnv.username = chosen.username;
       selectedEnv.password = chosen.password;
+    } else if (trimmed) {
+      const customPass = await askQuestion(`👉 Nhập Password cho "${trimmed}" [Mặc định: ${defaultPass}]: `);
+      selectedEnv.username = trimmed;
+      selectedEnv.password = customPass.trim() || defaultPass;
     }
     console.log(`\n✅ Đã chọn tài khoản test: ${selectedEnv.username}\n`);
   }
